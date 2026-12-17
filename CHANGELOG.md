@@ -3,6 +3,15 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
+## Unreleased
+
+- **The proxy spoof self-test (N1 probe) no longer depends on which PHP build is running.** `ProxyProbe::isPublic()`
+  decided whether an appended client address was real with `FILTER_FLAG_NO_RES_RANGE`, whose table of "reserved"
+  ranges for IANA's documentation-only blocks (RFC 5737 `192.0.2.0/24` / `198.51.100.0/24` / `203.0.113.0/24`, RFC 3849
+  `2001:db8::/32`) differs between PHP builds - on some, a proxy that correctly appended a real address in one of
+  those ranges could be wrongly reported SPOOFABLE instead of SAFE. The decision for those specific ranges is now
+  made explicitly, the same way on every PHP version.
+
 ## 0.15.1 (Joomla and WordPress)
 
 - **HTML with a comment is no longer refused.** The SQL shield took the opening of an HTML comment (`<!-- note -->`)
