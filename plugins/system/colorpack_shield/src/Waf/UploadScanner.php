@@ -67,7 +67,7 @@ final class UploadScanner
      * @param  string[]  $allowExt   if non-empty, ONLY these extensions pass
      */
     public function __construct(
-        private readonly int $maxBytes = 10485760,
+        private readonly int $maxBytes = 52428800,
         private readonly array $allowExt = []
     ) {
     }

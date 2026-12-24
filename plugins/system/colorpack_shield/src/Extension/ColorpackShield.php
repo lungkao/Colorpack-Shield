@@ -420,7 +420,7 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
         // upload is a threat regardless of its form-field values.
         if ((int) $this->params->get('scan_uploads', 1) && !empty($_FILES)) {
             $scanner = new UploadScanner(
-                (int) $this->params->get('upload_max_bytes', 10485760),
+                (int) $this->params->get('upload_max_bytes', 52428800),
                 $this->parseList((string) $this->params->get('upload_allowlist', ''))
             );
 
