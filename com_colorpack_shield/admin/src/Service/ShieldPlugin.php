@@ -78,9 +78,14 @@ final class ShieldPlugin
         return JPATH_PLUGINS . '/system/colorpack_shield';
     }
 
+    /**
+     * The settings form the component shows: the real field definitions, kept out of the plugin
+     * manifest itself so this page is the only place they're shown (the manifest's own `<config>`
+     * is just a note pointing here - Joomla's Plugin Manager edit screen is not a second one).
+     */
     public function formFile(): string
     {
-        return $this->pluginDir() . '/colorpack_shield.xml';
+        return $this->pluginDir() . '/src/Form/settings.xml';
     }
 
     /**
