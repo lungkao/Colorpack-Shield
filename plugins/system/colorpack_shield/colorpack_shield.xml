@@ -352,7 +352,7 @@
                 </field>
                 <field name="upload_max_bytes" type="number" min="0"
                        label="PLG_SYSTEM_COLORPACK_SHIELD_UPLOAD_MAX_LABEL"
-                       description="PLG_SYSTEM_COLORPACK_SHIELD_UPLOAD_MAX_DESC" default="10485760"
+                       description="PLG_SYSTEM_COLORPACK_SHIELD_UPLOAD_MAX_DESC" default="52428800"
                        showon="scan_uploads:1" />
                 <field name="upload_allowlist" type="text"
                        label="PLG_SYSTEM_COLORPACK_SHIELD_UPLOAD_ALLOWLIST_LABEL"

@@ -3,6 +3,14 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
+## Unreleased
+
+- **The upload size cap default is now 50 MB, not 10 MB.** A legitimate page-builder or template package (e.g. a
+  YOOtheme Pro update) can easily pass 10 MB, and the old default silently blocked installing one - with a correct
+  "oversize" reason in Activity, but a surprising one the first time an owner hits it. 50 MB covers ordinary
+  extension/template packages while still rejecting anything genuinely oversized; the "Max upload size (bytes)"
+  field (Advanced tab) is still fully adjustable, including back down to the old value or to 0 (no limit).
+
 ## 0.15.1 (Joomla and WordPress)
 
 - **HTML with a comment is no longer refused.** The SQL shield took the opening of an HTML comment (`<!-- note -->`)
