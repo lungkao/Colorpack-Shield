@@ -44,6 +44,7 @@ ipCheck('a block can be lifted even when it was made by an automatic rule', (sta
     return $b->isBlocked('198.51.100.60', $T) && $b->unblock('198.51.100.60', $T) && !$b->isBlocked('198.51.100.60', $T);
 })());
 ipCheck('nonsense, private and reserved addresses are refused', $blocker->block('not-an-ip', $T, '', '') === 'invalid' && $blocker->block('192.168.1.5', $T, '', '') === 'not_public' && $blocker->block('10.0.0.1', $T, '', '') === 'not_public' && $blocker->block('127.0.0.1', $T, '', '') === 'not_public');
+ipCheck('documentation-only test addresses (RFC 5737 / RFC 3849) are not refused as not_public, on any PHP build', $blocker->block('192.0.2.1', $T, '', '') === '' && $blocker->block('198.51.100.90', $T, '', '') === '' && $blocker->block('203.0.113.90', $T, '', '') === '' && $blocker->block('2001:db8::90', $T, '', '') === '');
 ipCheck('you cannot block your own address (an IPv6 address counts by its /64)', $blocker->block('198.51.100.70', $T, '198.51.100.70', '') === 'self' && $blocker->block('2001:db8::5', $T, '2001:db8::9', '') === 'self');
 ipCheck('a trusted address (single or range) cannot be blocked', $blocker->block('198.51.100.80', $T, '', "198.51.100.80\n") === 'trusted' && $blocker->block('198.51.100.81', $T, '', "198.51.100.0/24\n") === 'trusted' && $blocker->block('198.51.101.5', $T, '', "198.51.100.0/24\n") === '');
 
