@@ -5,11 +5,11 @@ measures are always optional extras; the plugin and the web screens stand on the
 
 ## Unreleased
 
-- **The upload size cap default is now 50 MB, not 10 MB.** A legitimate page-builder or template package (e.g. a
-  YOOtheme Pro update) can easily pass 10 MB, and the old default silently blocked installing one - with a correct
-  "oversize" reason in Activity, but a surprising one the first time an owner hits it. 50 MB covers ordinary
-  extension/template packages while still rejecting anything genuinely oversized; the "Max upload size (bytes)"
-  field (Advanced tab) is still fully adjustable, including back down to the old value or to 0 (no limit).
+- **The "block this address" button no longer depends on which PHP build is running.** `IpBlocker` decided whether an
+  address was public with `FILTER_FLAG_NO_RES_RANGE`, whose table of "reserved" ranges for IANA's documentation-only
+  blocks (RFC 5737 `192.0.2.0/24` / `198.51.100.0/24` / `203.0.113.0/24`, RFC 3849 `2001:db8::/32`) differs between PHP
+  builds - on some the button could wrongly refuse a real address in one of those ranges as `not_public`. The decision
+  for those specific ranges is now made explicitly, the same way on every PHP version.
 
 ## 0.15.1 (Joomla and WordPress)
 
