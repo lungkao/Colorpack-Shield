@@ -3,13 +3,23 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
-## Unreleased
+## 0.16.0 (Joomla)
 
-- **The "block this address" button no longer depends on which PHP build is running.** `IpBlocker` decided whether an
-  address was public with `FILTER_FLAG_NO_RES_RANGE`, whose table of "reserved" ranges for IANA's documentation-only
-  blocks (RFC 5737 `192.0.2.0/24` / `198.51.100.0/24` / `203.0.113.0/24`, RFC 3849 `2001:db8::/32`) differs between PHP
-  builds - on some the button could wrongly refuse a real address in one of those ranges as `not_public`. The decision
-  for those specific ranges is now made explicitly, the same way on every PHP version.
+- **Settings live in one place.** The plugin's own Joomla Plugin Manager edit screen used to duplicate every
+  Colorpack Shield setting already shown, more fully, on the component's own Settings page (Components > Colorpack
+  Shield > Settings) - two editors for the one stored value. The plugin's screen now shows only a note pointing at
+  the component page, which is where all settings are edited from now on; nothing about where settings are stored
+  changed.
+- **Two more address checks no longer depend on which PHP build is running.** `IpBlocker`'s "block this address"
+  button and `ProxyProbe`'s spoofing self-test both decided whether an address was public with
+  `FILTER_FLAG_NO_RES_RANGE`, whose table of IANA documentation-only ranges (RFC 5737 `192.0.2.0/24` /
+  `198.51.100.0/24` / `203.0.113.0/24`, RFC 3849 `2001:db8::/32`) differs between PHP builds - on some, a real address
+  in one of those ranges could be wrongly refused as not public, or a correctly-appending proxy could be wrongly
+  flagged as spoofable. Both now decide those specific ranges explicitly, the same way on every PHP version.
+- **The upload size cap default is now 50 MB, not 10 MB.** 10 MB was tight for today's legitimate extension/template
+  packages - page builders and admin templates can pass that. The cap still exists to catch absurdly oversized
+  uploads; the "Max upload size (bytes)" setting itself (Advanced tab) is still fully adjustable, so sites that want
+  the old 10 MB limit, or no limit, can still set that.
 
 ## 0.15.1 (Joomla and WordPress)
 
