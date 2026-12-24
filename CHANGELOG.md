@@ -3,14 +3,13 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
-## Unreleased (Joomla)
+## Unreleased
 
-- **One place to configure the plugin, not two.** Joomla's own Plugin Manager edit screen used to show the full
-  settings form - the same one the Colorpack Shield component already shows with nicer grouping, a Basic/Advanced
-  split, and validation. Two screens for the same settings was confusing (which one is "the" settings page?), so
-  the Plugin Manager screen now shows a short note pointing to Components > Colorpack Shield > Settings instead.
-  Nothing about where settings are stored changed - it's still the plugin's own parameters, the single source of
-  truth - only which screen edits them.
+- **The "block this address" button no longer depends on which PHP build is running.** `IpBlocker` decided whether an
+  address was public with `FILTER_FLAG_NO_RES_RANGE`, whose table of "reserved" ranges for IANA's documentation-only
+  blocks (RFC 5737 `192.0.2.0/24` / `198.51.100.0/24` / `203.0.113.0/24`, RFC 3849 `2001:db8::/32`) differs between PHP
+  builds - on some the button could wrongly refuse a real address in one of those ranges as `not_public`. The decision
+  for those specific ranges is now made explicitly, the same way on every PHP version.
 
 ## 0.15.1 (Joomla and WordPress)
 
