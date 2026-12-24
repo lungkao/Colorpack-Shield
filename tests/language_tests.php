@@ -54,13 +54,15 @@ foreach (['plg_system_colorpack_shield.ini', 'plg_system_colorpack_shield.sys.in
     })());
 }
 
-// Every language key used by the manifest exists.
-$xml = (string) file_get_contents(__DIR__ . '/../plugins/system/colorpack_shield/colorpack_shield.xml');
+// Every language key used by the manifest, and by the settings form the component shows
+// instead (the manifest's own <config> is just a note pointing there), exists.
+$xml = (string) file_get_contents(__DIR__ . '/../plugins/system/colorpack_shield/colorpack_shield.xml')
+    . (string) file_get_contents(__DIR__ . '/../plugins/system/colorpack_shield/src/Form/settings.xml');
 preg_match_all('/PLG_SYSTEM_COLORPACK_SHIELD[A-Z0-9_]*/', $xml, $m);
 $en   = $ini("$lang/en-GB/plg_system_colorpack_shield.ini") + $ini("$lang/en-GB/plg_system_colorpack_shield.sys.ini");
 $th   = $ini("$lang/th-TH/plg_system_colorpack_shield.ini") + $ini("$lang/th-TH/plg_system_colorpack_shield.sys.ini");
 $gone = array_values(array_filter(array_unique($m[0]), static fn (string $k): bool => !isset($en[$k]) || !isset($th[$k])));
-ipCheck('every key used in the plugin manifest exists in en-GB and th-TH' . ($gone ? ' — missing: ' . implode(', ', $gone) : ''), $gone === []);
+ipCheck('every key used in the plugin manifest or settings form exists in en-GB and th-TH' . ($gone ? ' — missing: ' . implode(', ', $gone) : ''), $gone === []);
 
 // Every key the code asks Text for exists.
 $src  = (string) file_get_contents(__DIR__ . '/../plugins/system/colorpack_shield/src/Extension/ColorpackShield.php');

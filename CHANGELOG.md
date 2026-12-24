@@ -3,6 +3,15 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
+## Unreleased (Joomla)
+
+- **One place to configure the plugin, not two.** Joomla's own Plugin Manager edit screen used to show the full
+  settings form - the same one the Colorpack Shield component already shows with nicer grouping, a Basic/Advanced
+  split, and validation. Two screens for the same settings was confusing (which one is "the" settings page?), so
+  the Plugin Manager screen now shows a short note pointing to Components > Colorpack Shield > Settings instead.
+  Nothing about where settings are stored changed - it's still the plugin's own parameters, the single source of
+  truth - only which screen edits them.
+
 ## 0.15.1 (Joomla and WordPress)
 
 - **HTML with a comment is no longer refused.** The SQL shield took the opening of an HTML comment (`<!-- note -->`)
