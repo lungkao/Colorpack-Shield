@@ -10,12 +10,6 @@ measures are always optional extras; the plugin and the web screens stand on the
   blocks (RFC 5737 `192.0.2.0/24` / `198.51.100.0/24` / `203.0.113.0/24`, RFC 3849 `2001:db8::/32`) differs between PHP
   builds - on some the button could wrongly refuse a real address in one of those ranges as `not_public`. The decision
   for those specific ranges is now made explicitly, the same way on every PHP version.
-- **The proxy spoof self-test (N1 probe) no longer depends on which PHP build is running.** `ProxyProbe::isPublic()`
-  decided whether an appended client address was real with `FILTER_FLAG_NO_RES_RANGE`, whose table of "reserved"
-  ranges for IANA's documentation-only blocks (RFC 5737 `192.0.2.0/24` / `198.51.100.0/24` / `203.0.113.0/24`, RFC 3849
-  `2001:db8::/32`) differs between PHP builds - on some, a proxy that correctly appended a real address in one of
-  those ranges could be wrongly reported SPOOFABLE instead of SAFE. The decision for those specific ranges is now
-  made explicitly, the same way on every PHP version.
 
 ## 0.15.1 (Joomla and WordPress)
 
