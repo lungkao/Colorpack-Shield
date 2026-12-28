@@ -67,7 +67,15 @@ final class SignatureRules
         // the page, and fetches with TLS checking switched off. Any one of them alone is ordinary.
         'search_cloaker'           => [self::HIGH, '~\A(?=[\s\S]*?googlebot)(?=[\s\S]*?HTTP_REFERER)(?=[\s\S]*?(?:ob_start\s*\(|header\s*\(\s*[\'"]Location))(?=[\s\S]*?(?:verify_peer[\'"]\s*=>\s*false|CURLOPT_SSL_VERIFYPEER\s*,\s*(?:false|0)))~i'],
         'cookie_password_gate'     => [self::MEDIUM, '/\bmd5\s*\(\s*\$_(?:COOKIE|POST|REQUEST)\s*\[[^\]]{1,40}\]\s*\)\s*={2,3}\s*(?:\$|[\'"][0-9a-f]{32})/i'],
+        // The YOOtheme attack kit (CVE-2026-154967): first a tiny file that only says where it is, to see whether code
+        // runs, later a web shell whose replies are wrapped in these markers.
+        'attack_probe'             => [self::HIGH, '~RX09-[A-Z]{2}|\bYTOK_(?:BEGIN|END)\b|<\?php\s+echo\s+([\'"])[^\'"\n]{1,40}\1\s*\.\s*(?:getcwd\s*\(\s*\)|php_uname\s*\([^)\n]{0,4}\))\s*;?\s*(?:\?>|\z)~'],
         'encoded_url_literal'               => [self::MEDIUM, '/\bbase64_decode\s*\(\s*[\'"]aHR0c[A-Za-z0-9+\/]{8,}/'],
+    ];
+
+    /** For .user.ini, PHP's per-folder settings: a file loaded before every request, from a place nothing should load from. */
+    public const USER_INI = [
+        'userini_prepend' => [self::HIGH, '~^\s*auto_(?:prepend|append)_file\s*=\s*["\']?[^"\'\n]*(?:/\.[^/"\'\n]+\.php|/(?:images|templates|tmp|cache|media|uploads)/[^"\'\n]*\.[a-z0-9]+)~mi'],
     ];
 
     /** For .htaccess files found in folders where nothing should run. */

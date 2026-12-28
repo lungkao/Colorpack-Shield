@@ -128,6 +128,7 @@ require __DIR__ . '/injection_shields_tests.php';
 require __DIR__ . '/update_tests.php';
 require __DIR__ . '/upload_scanner_tests.php';
 require __DIR__ . '/pack_tests.php';
+require __DIR__ . '/yootheme_guard_tests.php';
 
 echo "\n$pass passed, $fail failed.\n";
 exit($fail === 0 ? 0 : 1);

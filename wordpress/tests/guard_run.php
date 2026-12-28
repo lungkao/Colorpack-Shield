@@ -61,6 +61,7 @@ function is_admin(): bool { return !empty($GLOBALS['cps_is_admin']); }
 function trailingslashit(string $s): string { return rtrim($s, '/') . '/'; }
 function wp_upload_dir(): array { return ['basedir' => $GLOBALS['cps_dir']]; }
 function get_user_locale(): string { return 'en_US'; }
+function wp_salt(string $scheme = 'auth'): string { return 'test-salt-' . $scheme; }
 function wp_mail(...$a): bool { return true; }
 
 $_SERVER = array_merge(['REMOTE_ADDR' => '198.51.100.20', 'REQUEST_URI' => '/', 'REQUEST_METHOD' => 'GET'], $in['server'] ?? []);

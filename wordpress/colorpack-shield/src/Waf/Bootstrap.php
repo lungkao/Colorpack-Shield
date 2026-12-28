@@ -7,6 +7,7 @@
 
 namespace Colorpack\WP\ColorpackShield\Waf;
 
+use Colorpack\WP\ColorpackShield\AdminProtect\Wiring;
 use Colorpack\WP\ColorpackShield\Admin\ActivityLog;
 use Colorpack\WP\ColorpackShield\Admin\Lang;
 use Colorpack\WP\ColorpackShield\Admin\Settings;
@@ -105,6 +106,29 @@ final class Bootstrap
             $ref = BlockPage::newRef();
             self::log('BLOCK', ['client' => $client, 'ref' => $ref, 'shield' => 'path', 'rule' => 'ip_banned', 'until' => (string) $banUntil, 'uri' => self::uri()]);
             self::forbid($ref);
+        }
+
+        // CVE-2026-154967: YOOtheme Pro's preview data, for editors and administrators only.
+        if ($client === 'site') {
+            // A problem here must never take the site down: it lets the request through.
+            try {
+                $reason = YoothemePreviewGuard::check($_POST, static function (): bool {
+                    $who = self::clientIp();
+
+                    return self::isTrustedIp()
+                        || ($who->via !== ClientIp::VIA_DIRECT && $who->via !== ClientIp::VIA_PROXY)
+                        || self::isSignedInEditor()
+                        || Wiring::isAdminAddress($who->ip);
+                });
+            } catch (\Throwable) {
+                $reason = '';
+            }
+
+            if ($reason !== '') {
+                $ref = BlockPage::newRef();
+                self::log('BLOCK', ['client' => $client, 'ref' => $ref, 'shield' => 'yootheme', 'rule' => $reason, 'uri' => self::uri()]);
+                self::forbid($ref);
+            }
         }
 
         if ($client === 'administrator' && self::adminScreenAllowlisted()) {

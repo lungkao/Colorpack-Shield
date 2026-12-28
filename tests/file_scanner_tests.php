@@ -385,3 +385,17 @@ for ($i = 0; $i < 8; $i++) {
 ipCheck('only the five newest findings are sent, newest first', array_column(ScanProgress::of($many, 0)['latest'], 'path') === ['f7.php', 'f6.php', 'f5.php', 'f4.php', 'f3.php']);
 ipCheck('a state saved by an older version still gives progress', ScanProgress::of(['findings' => [], 'queue' => [], 'seen' => 3, 'php' => 1, 'done' => false], 0)['tops'] === []);
 exec('rm -rf ' . escapeshellarg($pr));
+
+// The YOOtheme attack kit (CVE-2026-154967), seen on a real site on 2026-12-24: the probe files say nothing dangerous.
+$kit    = static fn (string $code): array => SignatureRules::scan($code);
+$probe  = 'k="<?php echo \'RX09-MX7bou\' . getcwd(); ?>\n"';
+ipCheck('kit: the probe exactly as found on the site', in_array('attack_probe', $kit($probe), true));
+ipCheck('kit: a probe without the k= wrapper or the marker', in_array('attack_probe', $kit('<?php echo "zz81" . getcwd(); ?>'), true) && in_array('attack_probe', $kit("<?php echo 'ok-'.php_uname();"), true));
+ipCheck('kit: the web shell reply markers', in_array('attack_probe', $kit('<?php echo "YTOK_BEGIN", $o, "YTOK_END";'), true));
+ipCheck('kit: ordinary code that mentions the current folder is left alone', !in_array('attack_probe', $kit('<?php $dir = getcwd(); echo "Folder: " . htmlspecialchars($dir); echo \'Path: \' . __DIR__;'), true));
+ipCheck('kit: the probe counts as serious', SignatureRules::severity('attack_probe') === 'high');
+$names = static fn (string $rel): bool => in_array('attack_kit_name', LocationRules::check($rel, 0644), true);
+ipCheck('kit: names the kit uses', $names('sys_0b4bd6.php') && $names('a/bd303_x9.php') && $names('templates/rx09_pwn.php') && $names('templates/.g-0a1b2c.php') && $names('.d-ffee00.php'));
+ipCheck('kit: ordinary names are not flagged', !$names('libraries/sys_config.php') && !$names('plugins/x/mx_test.php') && !$names('templates/update.php') && !$names('.d-notes.php'));
+ipCheck('kit: a .user.ini that loads a hidden file first', in_array('userini_prepend', $kit2 = SignatureRules::scan("auto_prepend_file = \"/home/x/public_html/templates/.g-0a1b2c.php\"\n", SignatureRules::USER_INI), true));
+ipCheck('kit: a .user.ini naming a normal firewall file is left alone', SignatureRules::scan("auto_prepend_file = '/home/x/public_html/wordfence-waf.php'\nupload_max_filesize=64M\n", SignatureRules::USER_INI) === []);

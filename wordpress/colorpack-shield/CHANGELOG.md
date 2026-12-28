@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.1
+
+- **The file scan finds what the YOOtheme attack leaves behind**: the small "am I able to run code" files (`mx_....php`
+  and the like), the web shell's reply markers, the file names its kit generates, and a `.user.ini` that loads a hidden
+  file before every page. **If the scan reports any of these, the site has been broken into**: updating is not enough.
+- **Virtual patch for YOOtheme Pro (CVE-2026-154967).** A critical flaw lets anyone run code on sites with YOOtheme Pro
+  4.5.0-4.5.37 or 5.0.0-5.0.59. Shield now refuses the builder's preview data on the front end unless it comes from an
+  administrator (an address that logged in to the administrator recently, a trusted address or a signed-in editor), and refuses
+  preview data that asks to call a PHP function even from them. If a preview is refused after your address changed, log in
+  to the administrator again. **Still update YOOtheme Pro (5.0.60 or 4.5.38)**: this does not clean a site that was
+  already broken into.
+
 ## 0.16.2
 
 - **The file scan is gentler on the server.** It now rests between steps about as long as the last step took (between

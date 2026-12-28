@@ -164,6 +164,17 @@ final class FileScanner
             } else {
                 $state['tracked'] = false;
             }
+        } elseif ($base === '.user.ini') {
+            $content = self::read($full, 65536);
+
+            if ($content !== null) {
+                foreach (SignatureRules::scan($content, SignatureRules::USER_INI) as $id) {
+                    $rules[]  = $id;
+                    $sev[$id] = SignatureRules::severity($id, SignatureRules::USER_INI);
+                }
+
+                $hash = substr(sha1($content), 0, 12);
+            }
         } elseif ($base === '.htaccess') {
             $content = self::read($full, 65536);
 

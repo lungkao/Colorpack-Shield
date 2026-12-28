@@ -63,6 +63,7 @@ use Colorpack\Plugin\System\ColorpackShield\Waf\WafEngine;
 use Colorpack\Plugin\System\ColorpackShield\Waf\BlockPage;
 use Colorpack\Plugin\System\ColorpackShield\Waf\ExceptionRules;
 use Colorpack\Plugin\System\ColorpackShield\Waf\WafResult;
+use Colorpack\Plugin\System\ColorpackShield\Waf\YoothemePreviewGuard;
 
 \defined('_JEXEC') || die;
 
@@ -366,6 +367,11 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
             return;
         }
 
+        // CVE-2026-154967: before anything else reads the request, and even where scanning is limited.
+        if ($client === 'site' && (int) $this->params->get('cover_site', 1) && $this->yoothemePreviewGuard()) {
+            return;
+        }
+
         // Administrator login protection (PLAN-ADMIN-PROTECTION.md A1): a locked
         // address and the login speed limit come before any other work. Fully
         // trusted addresses never get here; soft-trusted ones are exempt.
@@ -495,6 +501,35 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
         }
 
         $this->block($client, $found['block']);
+    }
+
+    /**
+     * Virtual patch for YOOtheme Pro's preview data (see {@see YoothemePreviewGuard}). An administrator's address is
+     * one that logged in to the administrator recently; an address that is not a single visitor cannot be judged, so
+     * only the function-call rule applies to it. Returns true when the request was blocked.
+     */
+    private function yoothemePreviewGuard(): bool
+    {
+        try {
+            $reason = YoothemePreviewGuard::check($_POST, function (): bool {
+                $client = $this->clientIp();
+
+                return $this->isTrustedIp()
+                    || !IpAllowList::isSafeToAutoAdd($client, $this->cloudflareRanges(), $this->trustedProxies())
+                    || KnownIps::isAdminAddress($this->adminStore(), $client->ip, $this->adminSalt(), time());
+            });
+        } catch (\Throwable) {
+            return false;
+        }
+
+        if ($reason === '') {
+            return false;
+        }
+
+        $this->handled = true;
+        $this->block('site', WafResult::hit('yootheme', $reason, 'POST', 'customizer', 'CVE-2026-154967', WafResult::MODE_BLOCK, ''));
+
+        return true;
     }
 
     /**

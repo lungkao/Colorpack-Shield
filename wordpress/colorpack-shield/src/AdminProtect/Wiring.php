@@ -121,6 +121,12 @@ final class Wiring
         }
     }
 
+    /** Has an administrator logged in from this address recently? */
+    public static function isAdminAddress(string $ip): bool
+    {
+        return KnownIps::isAdminAddress(self::store(), $ip, self::salt(), time());
+    }
+
     public static function onLoginSucceeded(string $userLogin, \WP_User $user): void
     {
         $cfg = Settings::get();
