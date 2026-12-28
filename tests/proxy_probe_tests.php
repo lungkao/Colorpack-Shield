@@ -57,6 +57,8 @@ ipCheck('proxy that overwrites XFF with the client → SAFE',
     $ev(['remote_addr' => '127.0.0.1', 'xff' => '198.51.100.40', 'x_real_ip' => '198.51.100.40', 'cf_connecting_ip' => $mv]) === ProxyProbe::SAFE);
 ipCheck('IPv6 client appended → SAFE',
     $ev(['remote_addr' => '::1', 'xff' => "$fake, 2001:db8::99", 'x_real_ip' => '2001:db8::99', 'cf_connecting_ip' => $mv]) === ProxyProbe::SAFE);
+ipCheck('a documentation-only test client (RFC 5737 TEST-NET-1) is still SAFE, on any PHP build',
+    $ev(['remote_addr' => '127.0.0.1', 'xff' => "$fake, 192.0.2.40", 'x_real_ip' => '192.0.2.40', 'cf_connecting_ip' => $mv]) === ProxyProbe::SAFE);
 ipCheck('proxy overwrites X-Real-IP, no XFF → SAFE',
     $ev(['remote_addr' => '127.0.0.1', 'xff' => '', 'x_real_ip' => '198.51.100.40', 'cf_connecting_ip' => $mv]) === ProxyProbe::SAFE);
 

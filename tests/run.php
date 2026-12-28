@@ -12,6 +12,12 @@
 
 define('COLORPACK_SHIELD_TEST', 1);
 
+// A fixed, known starting level: some php.ini defaults turn deprecation/strict notices off, and a test
+// (p2b_tests.php: "classifier does not leak parse-time warnings") checks error_reporting() against E_ALL
+// to prove nothing it calls leaves that changed. Without this, the same test can fail purely because of
+// the host's php.ini, with no code involved.
+error_reporting(E_ALL);
+
 $base = __DIR__ . '/../plugins/system/colorpack_shield/src/Waf';
 require $base . '/WafResult.php';
 require $base . '/Normalizer.php';

@@ -42,7 +42,7 @@ final class IpBlocker
             return 'invalid';
         }
 
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        if (!self::isPublic($ip)) {
             return 'not_public';
         }
 
@@ -55,6 +55,26 @@ final class IpBlocker
         }
 
         return (new TargetedBanPolicy($this->store))->ban($ip, $now, self::HOURS * 3600, self::REASON) > 0 ? '' : 'failed';
+    }
+
+    /**
+     * Whether an address could belong to a real visitor: not private/link-local, and not one of IANA's
+     * documentation-only ranges (RFC 5737 TEST-NET-1/2/3, RFC 3849 IPv6 documentation prefix). PHP's own
+     * FILTER_FLAG_NO_RES_RANGE flags those documentation ranges on some PHP builds but not others, which made
+     * this check depend on the PHP version rather than the address. Deciding them here, the same way on every
+     * version, keeps the owner's "block this address" button behaving the same regardless of PHP build.
+     */
+    private static function isPublic(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
+            return false;
+        }
+
+        if (preg_match('/^(192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/', $ip) === 1 || stripos($ip, '2001:db8:') === 0) {
+            return true;
+        }
+
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE) !== false;
     }
 
     /** Lifts any ban on the address (manual or automatic). True when there was one to lift. */
