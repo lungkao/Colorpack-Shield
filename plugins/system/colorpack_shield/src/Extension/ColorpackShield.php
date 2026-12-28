@@ -63,6 +63,7 @@ use Colorpack\Plugin\System\ColorpackShield\Waf\WafEngine;
 use Colorpack\Plugin\System\ColorpackShield\Waf\BlockPage;
 use Colorpack\Plugin\System\ColorpackShield\Waf\ExceptionRules;
 use Colorpack\Plugin\System\ColorpackShield\Waf\KnownExploitGuard;
+use Colorpack\Plugin\System\ColorpackShield\Waf\LogValue;
 use Colorpack\Plugin\System\ColorpackShield\Waf\WafResult;
 use Colorpack\Plugin\System\ColorpackShield\Waf\YoothemePreviewGuard;
 
@@ -477,7 +478,7 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
                     $client,
                     BodyParser::MAX_BODY_BYTES,
                     $this->logIp(),
-                    $_SERVER['REQUEST_URI'] ?? '-'
+                    LogValue::uri($_SERVER['REQUEST_URI'] ?? '-')
                 ));
             }
         }
@@ -1096,9 +1097,9 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
                 $hit->shield,
                 $hit->rule,
                 $hit->source,
-                $hit->key,
+                LogValue::field($hit->key),
                 $this->logIp(),
-                $uri ?? $_SERVER['REQUEST_URI'] ?? '-',
+                LogValue::uri($uri ?? $_SERVER['REQUEST_URI'] ?? '-'),
                 $this->logContext(),
                 $hit->note !== '' ? ' note=' . $hit->note . ' ref=' . BlockPage::newRef() : '',
                 $hit->sample
@@ -1341,7 +1342,7 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
     {
         $path = substr($uri, 0, strcspn($uri, '?#'));
 
-        return \strlen($path) > 200 ? substr($path, 0, 200) . '…' : $path;
+        return LogValue::uri(\strlen($path) > 200 ? substr($path, 0, 200) . '…' : $path);
     }
 
     private function getPathEngine(): WafEngine
@@ -1606,9 +1607,9 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
             $result->shield,
             $result->rule,
             $result->source,
-            $result->key,
+            LogValue::field($result->key),
             $ip,
-            $uri ?? $_SERVER['REQUEST_URI'] ?? '-',
+            LogValue::uri($uri ?? $_SERVER['REQUEST_URI'] ?? '-'),
             $this->logContext(),
             $result->sample
         ));
@@ -1682,7 +1683,7 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
             $ref,
             $this->logIp(),
             $until,
-            $_SERVER['REQUEST_URI'] ?? '-'
+            LogValue::uri($_SERVER['REQUEST_URI'] ?? '-')
         ));
 
         $this->sendForbidden($ref);
@@ -1719,10 +1720,10 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
             $client,
             $ref,
             $threat->reason,
-            $threat->file,
-            $threat->detail,
+            LogValue::text($threat->file),
+            LogValue::text($threat->detail),
             $this->logIp(),
-            $_SERVER['REQUEST_URI'] ?? '-'
+            LogValue::uri($_SERVER['REQUEST_URI'] ?? '-')
         ));
 
         $this->sendForbidden($ref);
@@ -1772,7 +1773,7 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
             $ref,
             $reason,
             $this->logIp(),
-            $_SERVER['REQUEST_URI'] ?? '-'
+            LogValue::uri($_SERVER['REQUEST_URI'] ?? '-')
         ));
 
         $this->sendForbidden($ref);
@@ -1821,7 +1822,7 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
             $verdict->reason,
             $verdict->retryAfter,
             $this->logIp(),
-            $_SERVER['REQUEST_URI'] ?? '-'
+            LogValue::uri($_SERVER['REQUEST_URI'] ?? '-')
         ));
 
         $app = $this->getApplication();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.3
+
+- **Security fix**: "cancel" and "start" on the two-factor page could remove or replace a working second factor
+  without a code.
+- **Security fix**: a request could name a field so that its Activity log line read as another one, and "Allow" could
+  then open a check the attacker chose. Review the exceptions you added with that button.
+
 ## 0.17.2
 
 - **YOOtheme Pro's image handler can no longer be told to write files** (CVE-2026-102785, 5.0.0-5.0.52). Update

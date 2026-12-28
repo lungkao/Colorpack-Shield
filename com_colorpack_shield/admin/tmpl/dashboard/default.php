@@ -7,7 +7,7 @@
 
 \defined('_JEXEC') || die;
 
-use Colorpack\Component\ColorpackShield\Administrator\Core\DashboardPlanner;
+use Colorpack\Component\ColorpackShield\Administrator\Core\LogStats;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 
@@ -15,191 +15,265 @@ use Joomla\CMS\Router\Route;
 $s      = $this->summary;
 $go     = static fn (string $screen, ?string $f = null): string => Route::_('index.php?option=com_colorpack_shield&view=' . $screen . ($f !== null ? '&field=' . $f : ''));
 $number = static fn (int $n): string => number_format($n);
+$t      = static fn (string $key): string => Text::_('COM_COLORPACK_SHIELD_' . $key);
+
+$score   = $s['score'];
+$counts  = $s['plan']['counts'] ?? ['ok' => 0, 'warn' => 0, 'bad' => 0, 'unknown' => 0];
+$todo    = $s['plan']['todo'] ?? [];
+$passed  = array_filter($score['items'] ?? [], static fn (array $i): bool => $i['status'] === 'ok');
+$hasLog  = $s['day'] !== null;
+$scan    = $s['scan'];
+$vel     = $s['vulnerable'];
+$adm     = $s['admin'];
+$attacks = $s['attacks'];
+$weekly  = array_sum(array_column($attacks, 'total'));
+$byType  = [];
+
+foreach (LogStats::ATTACK_TYPES as $type) {
+    $byType[$type] = array_sum(array_map(static fn (array $d): int => $d['types'][$type], $attacks));
+}
+
+$kpis = [
+    ['blue', 'KPI_SCORE', $score === null ? null : (int) ($score['score'] ?? 0), '#cps-checks-h', 'ink'],
+    ['red', 'KPI_BAD', $score === null ? null : $counts['bad'], '#cps-todo', 'red'],
+    ['orange', 'KPI_WARN', $score === null ? null : $counts['warn'], '#cps-todo', 'orange'],
+    ['blue', 'KPI_ATTACKS', $hasLog ? $weekly : null, $go('activity'), 'ink'],
+    ['red', 'REPORT_BLOCKED_ADMIN', $adm['blockedAdmin'] ?? null, $go('login'), 'red'],
+    ['orange', 'LOCKOUTS', $adm['locks'] ?? null, $go('login'), 'orange'],
+    ['red', 'KPI_SERIOUS', $scan['high'] ?? null, $go('scan'), 'red'],
+];
 ?>
 <div id="cps-app" class="j-main-container">
     <?php require __DIR__ . '/../nav.php'; ?>
 
-    <div class="d-flex flex-column gap-3">
+    <div class="cps-dash">
         <?php if (!$s['installed']) : ?>
-            <div class="alert alert-danger" role="alert"><?php echo Text::_('COM_COLORPACK_SHIELD_PLUGIN_MISSING'); ?></div>
+            <div class="alert alert-danger" role="alert"><?php echo $t('PLUGIN_MISSING'); ?></div>
         <?php else : ?>
             <?php if (!$s['enabled']) : ?>
-                <div class="alert alert-danger" role="alert"><?php echo Text::_('COM_COLORPACK_SHIELD_PLUGIN_DISABLED'); ?></div>
+                <div class="alert alert-danger" role="alert"><?php echo $t('PLUGIN_DISABLED'); ?></div>
             <?php endif; ?>
             <?php if (!$s['php_ok']) : ?>
                 <div class="alert alert-danger" role="alert"><?php echo Text::sprintf('COM_COLORPACK_SHIELD_PHP_OLD', $this->escape(PHP_VERSION)); ?></div>
             <?php endif; ?>
             <?php if (!$s['log']['readable']) : ?>
-                <div class="alert alert-info"><?php echo Text::_('COM_COLORPACK_SHIELD_LOG_NONE'); ?></div>
+                <div class="alert alert-info"><?php echo $t('LOG_NONE'); ?></div>
             <?php elseif ($s['log']['truncated']) : ?>
-                <div class="alert alert-info"><?php echo Text::_('COM_COLORPACK_SHIELD_LOG_TRUNCATED'); ?></div>
+                <div class="alert alert-info"><?php echo $t('LOG_TRUNCATED'); ?></div>
             <?php endif; ?>
 
-            <?php if ($s['score'] !== null) :
-                $sc    = $s['score'];
-                $plan  = $s['plan'];
-                $pct   = (int) ($sc['score'] ?? 0);
-                $ringC = ['good' => 'ok', 'watch' => 'warn', 'risk' => 'bad', 'none' => 'none'][$plan['band']];
-                $left  = $plan['counts']['warn'] + $plan['counts']['bad'] + $plan['counts']['unknown'];
-                $first = $plan['todo'][0] ?? null;
-                $dot   = ['ok' => 'cps-dot-ok', 'warn' => 'cps-dot-warn', 'bad' => 'cps-dot-bad', 'unknown' => ''];
-                ?>
-                <section class="card card-body" aria-labelledby="cps-score-h">
-                    <div class="cps-hero">
-                        <div class="cps-ring cps-ring-<?php echo $ringC; ?>" style="--p:<?php echo $pct; ?>" role="img" aria-label="<?php echo $pct; ?> / 100"><i><b><?php echo $pct; ?></b><span><?php echo Text::_('COM_COLORPACK_SHIELD_RING_OF'); ?></span></i></div>
-                        <div class="cps-hero-text">
-                            <p class="text-uppercase small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_SCORE_TITLE'); ?> · <?php echo Text::sprintf('COM_COLORPACK_SHIELD_SCORE_TESTED', (int) $sc['tested'], (int) $sc['total']); ?></p>
-                            <h2 id="cps-score-h"><?php echo Text::_('COM_COLORPACK_SHIELD_BAND_' . strtoupper($plan['band'])); ?></h2>
-                            <?php if ($left > 0) : ?><span class="text-muted"><?php echo Text::sprintf('COM_COLORPACK_SHIELD_TODO_LEFT', $left); ?></span><?php endif; ?>
-                            <p class="small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_SCORE_NOTE'); ?></p>
-                        </div>
-                    </div>
-                    <?php if ($first !== null) : $fid = strtoupper($first['id']); ?>
-                        <div class="cps-next">
-                            <span class="badge bg-warning text-dark"><?php echo Text::_('COM_COLORPACK_SHIELD_TODO_TITLE'); ?></span>
-                            <strong><?php echo Text::_('COM_COLORPACK_SHIELD_ITEM_' . $fid); ?></strong>
-                            <span class="small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_ITEM_' . $fid . '_' . strtoupper($first['status'])); ?></span>
-                            <?php if ($first['screen'] !== null) : ?>
-                                <a class="btn btn-primary" href="<?php echo $go($first['screen'], $first['field']); ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_ACTION_' . strtoupper($first['screen'])); ?></a>
-                            <?php endif; ?>
-                        </div>
-                    <?php endif; ?>
-                </section>
+            <div class="cps-kpis">
+                <?php foreach ($kpis as $i => [$dot, $label, $value, $href, $ink]) :
+                    $ring = $label === 'KPI_SCORE';
+                    $tone = $ring ? 'score' : ($value === null ? 'none' : ($value === 0 && $ink !== 'ink' ? 'calm' : ($ink === 'ink' ? 'blue' : $ink)));
+                    ?>
+                    <a class="cps-kpi cps-tone-<?php echo $tone; ?>" href="<?php echo $href; ?>">
+                        <small><?php echo $t($label); ?></small>
+                        <?php if ($ring) : ?>
+                            <span class="cps-d-ring" style="--p:<?php echo (int) $value; ?>"><strong><?php echo $value === null ? '–' : $number($value); ?></strong></span>
+                        <?php else : ?>
+                            <strong><?php echo $value === null ? '–' : $number($value); ?></strong>
+                        <?php endif; ?>
+                        <em><?php echo $t('KPI_VIEW'); ?> ›</em>
+                    </a>
+                <?php endforeach; ?>
+            </div>
 
-                <?php if (\count($plan['todo']) > 1) : ?>
-                    <section class="card card-body" aria-labelledby="cps-todo-h">
-                        <h2 class="h5" id="cps-todo-h"><?php echo Text::_('COM_COLORPACK_SHIELD_TODO_TITLE'); ?></h2>
-                        <div>
-                            <?php foreach (\array_slice($plan['todo'], 1) as $n => $t) : $tid = strtoupper($t['id']); ?>
-                                <div class="cps-todo">
-                                    <span class="cps-marker <?php echo $t['status'] === 'bad' ? 'cps-marker-red' : ($t['status'] === 'warn' ? 'cps-marker-orange' : ''); ?>" aria-hidden="true"><?php echo $n + 2; ?></span>
-                                    <div class="cps-todo-t"><h3><?php echo Text::_('COM_COLORPACK_SHIELD_ITEM_' . $tid); ?></h3><span class="small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_ITEM_' . $tid . '_' . strtoupper($t['status'])); ?></span></div>
-                                    <?php if ($t['screen'] !== null) : ?>
-                                        <a class="btn btn-secondary" href="<?php echo $go($t['screen'], $t['field']); ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_ACTION_' . strtoupper($t['screen'])); ?></a>
+            <div class="cps-two">
+                <div class="cps-col">
+                    <?php if ($hasLog) :
+                        $peak = max(1, ...array_column($attacks, 'total'));
+                        ?>
+                        <section class="cps-glass cps-panel-d cps-d-chart" aria-labelledby="cps-chart-h">
+                            <div class="cps-panel-h">
+                                <h3 id="cps-chart-h"><?php echo $t('CHART_TITLE'); ?></h3>
+                                <span><b class="cps-total"><?php echo $number($weekly); ?></b> <?php echo $t('TIMES'); ?></span>
+                            </div>
+                            <div class="cps-panel-b">
+                                <?php
+                                // Positions on a 700 x 200 drawing: one column per day, the tallest day near the top.
+                                $totals = array_column($attacks, 'total');
+                                $points = [];
+
+                                foreach ($totals as $i => $n) {
+                                    $points[] = [$i * 100 + 50, round(180 - $n / $peak * 140, 1)];
+                                }
+
+                                $line = 'M' . $points[0][0] . ',' . $points[0][1];
+
+                                for ($i = 1; $i < \count($points); $i++) {
+                                    $mid   = ($points[$i - 1][0] + $points[$i][0]) / 2;
+                                    $line .= ' C' . $mid . ',' . $points[$i - 1][1] . ' ' . $mid . ',' . $points[$i][1] . ' ' . $points[$i][0] . ',' . $points[$i][1];
+                                }
+
+                                $busiest = (int) array_search(max($totals), $totals, true);
+                                $ranked  = $byType;
+                                arsort($ranked);
+                                $most = max(1, ...array_values($ranked));
+                                ?>
+                                <div class="cps-line" aria-hidden="true">
+                                    <svg viewBox="0 0 700 200" preserveAspectRatio="none" focusable="false">
+                                        <defs><linearGradient id="cps-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8fe0" stop-opacity=".4"/><stop offset="1" stop-color="#3b8fe0" stop-opacity="0"/></linearGradient></defs>
+                                        <path d="<?php echo $line; ?> L<?php echo $points[\count($points) - 1][0]; ?>,200 L<?php echo $points[0][0]; ?>,200 Z" fill="url(#cps-fill)"/>
+                                        <path class="cps-line-stroke" d="<?php echo $line; ?>" fill="none" vector-effect="non-scaling-stroke"/>
+                                    </svg>
+                                    <div class="cps-days">
+                                        <?php foreach ($attacks as $i => $d) :
+                                            $tip = $d['date'];
+
+                                            foreach ($d['types'] as $type => $n) {
+                                                $tip .= "\n" . $t('ATTACK_' . strtoupper($type)) . ': ' . $n;
+                                            }
+                                            ?>
+                                            <div title="<?php echo $this->escape($tip); ?>">
+                                                <span<?php echo $weekly > 0 && $i === $busiest ? ' class="cps-peak"' : ''; ?> style="top:<?php echo round($points[$i][1] / 2, 2); ?>%"><b><?php echo $number($d['total']); ?></b></span>
+                                                <small><?php echo $t('DOW_' . gmdate('w', (int) strtotime($d['date'] . ' UTC'))) . ' ' . (int) substr($d['date'], 8, 2); ?></small>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                                <ul class="cps-rank">
+                                    <?php foreach ($ranked as $type => $n) : ?>
+                                        <li class="cps-a-<?php echo $type; ?>"><span><?php echo $t('ATTACK_' . strtoupper($type)); ?></span><span class="cps-track" aria-hidden="true"><i style="width:<?php echo round($n / $most * 100, 1); ?>%"></i></span><b><?php echo $number($n); ?></b></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                                <details>
+                                    <summary><?php echo $t('CHART_TABLE'); ?></summary>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm">
+                                            <thead><tr><th scope="col"></th><?php foreach ($attacks as $d) : ?><th scope="col" class="cps-num"><?php echo (int) substr($d['date'], 8, 2); ?></th><?php endforeach; ?></tr></thead>
+                                            <tbody>
+                                                <?php foreach (array_keys($byType) as $type) : ?>
+                                                    <tr><th scope="row"><?php echo $t('ATTACK_' . strtoupper($type)); ?></th><?php foreach ($attacks as $d) : ?><td class="cps-num"><?php echo $number($d['types'][$type]); ?></td><?php endforeach; ?></tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </details>
+                                <p class="cps-d-note"><?php echo $t('CHART_NOTE'); ?></p>
+                            </div>
+                        </section>
+                    <?php endif; ?>
+
+                    <?php if ($score !== null) : ?>
+                        <section class="cps-d-todo" id="cps-todo" aria-labelledby="cps-todo-h">
+                            <div class="cps-open-h"><h3 id="cps-todo-h"><?php echo $t('TODO_TITLE'); ?></h3></div>
+                            <?php if ($todo === []) : ?>
+                                <p class="cps-glass cps-panel-b"><?php echo $t('TODO_NONE'); ?></p>
+                            <?php endif; ?>
+                            <?php foreach ($todo as $item) : $tid = strtoupper($item['id']); ?>
+                                <div class="cps-issue cps-task cps-task-<?php echo $this->escape($item['status']); ?>">
+                                    <span class="cps-chip cps-chip-<?php echo $this->escape($item['status']); ?>"><?php echo $t('STATUS_' . strtoupper($item['status'])); ?></span>
+                                    <div><b><?php echo $t('ITEM_' . $tid); ?></b><span><?php echo $t('ITEM_' . $tid . '_' . strtoupper($item['status'])); ?></span></div>
+                                    <?php if ($item['screen'] !== null) : ?>
+                                        <a class="cps-b" href="<?php echo $go($item['screen'], $item['field']); ?>"><?php echo $t('GO_FIX'); ?><span class="visually-hidden">: <?php echo $t('ITEM_' . $tid); ?></span></a>
                                     <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>
-                        </div>
-                    </section>
-                <?php endif; ?>
-            <?php endif; ?>
-
-            <?php if ($s['day'] !== null) :
-                $peak = max(1, ...array_map(static fn (array $d): int => $d['blocked'] + $d['detected'], $s['daily']));
-                $bar  = static fn (int $n): int => $n > 0 ? max(4, (int) round($n / $peak * 120)) : 0;
-                $scan = $s['scan'];
-                $adm  = $s['admin'];
-                ?>
-                <div class="cps-reports">
-                    <section class="card card-body" aria-labelledby="cps-rp-act">
-                        <p class="text-uppercase small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_REPORT_ACTIVITY'); ?></p>
-                        <h2 class="h5" id="cps-rp-act"><?php echo Text::sprintf('COM_COLORPACK_SHIELD_REPORT_BLOCKED_N', $number($s['week']['blocked'])); ?></h2>
-                        <div class="cps-chart" role="img" aria-label="<?php echo $this->escape(Text::_('COM_COLORPACK_SHIELD_CHART_LABEL')); ?>">
-                            <?php foreach ($s['daily'] as $d) : ?>
-                                <div class="cps-col"><div class="cps-stack-bars"><i class="cps-bar-log" style="height:<?php echo $bar($d['detected']); ?>px"></i><i style="height:<?php echo $bar($d['blocked']); ?>px"></i></div><small><?php echo $this->escape(substr($d['date'], 8, 2)); ?></small></div>
-                            <?php endforeach; ?>
-                        </div>
-                        <div class="cps-legend"><span><?php echo Text::_('COM_COLORPACK_SHIELD_BLOCKED'); ?></span><span class="cps-lg-log"><?php echo Text::_('COM_COLORPACK_SHIELD_LOGGED_ONLY'); ?></span></div>
-                        <div class="d-flex flex-wrap gap-2 align-items-center mt-3"><a class="btn btn-sm btn-secondary" href="<?php echo $go('activity'); ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_ACTION_ACTIVITY'); ?></a></div>
-                    </section>
-
-                    <section class="card card-body" aria-labelledby="cps-rp-scan">
-                        <p class="text-uppercase small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_REPORT_SCAN'); ?></p>
-                        <h2 class="h5" id="cps-rp-scan"><?php echo $scan === null ? Text::_('COM_COLORPACK_SHIELD_REPORT_SCAN_NEVER') : Text::sprintf('COM_COLORPACK_SHIELD_REPORT_SCAN_WHEN', gmdate('Y-m-d H:i', $scan['finished']) . ' UTC'); ?></h2>
-                        <?php if ($scan !== null) : ?>
-                            <div class="cps-mini">
-                                <div><b class="<?php echo $scan['high'] > 0 ? 'text-danger' : 'text-success'; ?>"><?php echo $number($scan['high']); ?></b><span><?php echo Text::_('COM_COLORPACK_SHIELD_SEV_HIGH'); ?></span></div>
-                                <div><b class="text-warning-emphasis"><?php echo $number($scan['medium']); ?></b><span><?php echo Text::_('COM_COLORPACK_SHIELD_SEV_MEDIUM'); ?></span></div>
-                                <div><b><?php echo $number($scan['changed']); ?></b><span><?php echo Text::_('COM_COLORPACK_SHIELD_REPORT_CHANGED'); ?></span></div>
-                            </div>
-                        <?php endif; ?>
-                        <div class="d-flex flex-wrap gap-2 align-items-center mt-3"><a class="btn btn-sm btn-primary" href="<?php echo $go('scan'); ?>"><?php echo Text::_($scan === null ? 'COM_COLORPACK_SHIELD_SCAN_START' : 'COM_COLORPACK_SHIELD_ACTION_SCAN'); ?></a></div>
-                    </section>
-
-                    <section class="card card-body" aria-labelledby="cps-rp-adm">
-                        <p class="text-uppercase small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_REPORT_LOGIN'); ?></p>
-                        <h2 class="h5" id="cps-rp-adm"><?php echo Text::_('COM_COLORPACK_SHIELD_REPORT_LOGIN_TITLE'); ?></h2>
-                        <div class="cps-mini">
-                            <div><b><?php echo $number($adm['blockedAdmin']); ?></b><span><?php echo Text::_('COM_COLORPACK_SHIELD_REPORT_BLOCKED_ADMIN'); ?></span></div>
-                            <div><b><?php echo $number($adm['locks']); ?></b><span><?php echo Text::_('COM_COLORPACK_SHIELD_LOCKOUTS'); ?></span></div>
-                            <div><b><?php echo $number($adm['newIp']); ?></b><span><?php echo Text::_('COM_COLORPACK_SHIELD_REPORT_NEWIP'); ?></span></div>
-                        </div>
-                        <div class="d-flex flex-wrap gap-2 align-items-center mt-3"><a class="btn btn-sm btn-secondary" href="<?php echo $go('login'); ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_ACTION_LOGIN'); ?></a></div>
-                    </section>
-                </div>
-
-                <div class="cps-grid">
-                    <?php foreach (['topRules' => 'COM_COLORPACK_SHIELD_TOP_RULES', 'topPaths' => 'COM_COLORPACK_SHIELD_TOP_PATHS'] as $key => $label) : ?>
-                        <section class="card card-body">
-                            <h3 class="h5"><?php echo Text::_($label); ?> · <?php echo Text::_('COM_COLORPACK_SHIELD_LAST_7D'); ?></h3>
-                            <?php if ($s['week'][$key] === []) : ?>
-                                <p class="text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_NONE_YET'); ?></p>
-                            <?php else : ?>
-                                <ul class="cps-list">
-                                    <?php foreach ($s['week'][$key] as $name => $count) : ?>
-                                        <li><code class="cps-grow"><?php echo $this->escape((string) $name); ?></code><strong><?php echo $number((int) $count); ?></strong></li>
-                                    <?php endforeach; ?>
-                                </ul>
-                            <?php endif; ?>
                         </section>
-                    <?php endforeach; ?>
-                    <section class="card card-body">
-                        <h3 class="h5"><?php echo Text::_('COM_COLORPACK_SHIELD_BY_APP'); ?></h3>
-                        <?php if ($s['week']['byClient'] === []) : ?>
-                            <p class="text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_NONE_YET'); ?></p>
-                        <?php else : ?>
-                            <ul class="cps-list">
-                                <?php foreach ($s['week']['byClient'] as $client => $c) : ?>
-                                    <li><span class="cps-grow"><?php echo Text::_('COM_COLORPACK_SHIELD_CLIENT_' . strtoupper($client)); ?></span><span><?php echo $number($c['blocked']); ?> / <?php echo $number($c['detected']); ?></span></li>
-                                <?php endforeach; ?>
-                            </ul>
-                            <p class="small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_BY_APP_NOTE'); ?></p>
-                        <?php endif; ?>
+                    <?php endif; ?>
+
+                    <section class="cps-glass cps-panel-d cps-vel" aria-labelledby="cps-vel-h">
+                        <div class="cps-panel-h"><h3 id="cps-vel-h"><?php echo $t('VEL_EYEBROW'); ?></h3></div>
+                        <div class="cps-panel-b">
+                            <p><?php echo $vel === null ? $t('VEL_NEVER') : ($vel['count'] === 0 ? $t('VEL_NONE') : Text::sprintf('COM_COLORPACK_SHIELD_VEL_SOME', $vel['count'])); ?></p>
+                        </div>
+                        <?php foreach ($vel['found'] ?? [] as $f) : ?>
+                            <div class="cps-issue">
+                                <span class="cps-chip cps-chip-<?php echo $f['sev'] === 'medium' ? 'warn' : 'bad'; ?>"><?php echo $t('VEL_SEV_' . strtoupper($f['sev'])); ?></span>
+                                <div><b><?php echo $this->escape($f['name']); ?></b><span><?php echo Text::sprintf('COM_COLORPACK_SHIELD_VEL_INSTALLED', $this->escape($f['installed'])); ?> · <?php echo $f['fixed'] !== null ? Text::sprintf('COM_COLORPACK_SHIELD_VEL_FIXED_IN', $this->escape($f['fixed'])) : $t('VEL_NOFIX'); ?></span></div>
+                                <a class="cps-b" href="<?php echo $this->escape($f['url']); ?>" target="_blank" rel="noopener noreferrer"><?php echo $t('VEL_DETAILS'); ?></a>
+                            </div>
+                        <?php endforeach; ?>
+                        <div class="cps-panel-b">
+                            <form action="<?php echo Route::_('index.php?option=com_colorpack_shield&task=dashboard.checkVulnerable'); ?>" method="post">
+                                <button type="submit" class="cps-b"><?php echo $t('VEL_CHECK_NOW'); ?></button>
+                                <?php echo \Joomla\CMS\HTML\HTMLHelper::_('form.token'); ?>
+                            </form>
+                            <p class="cps-d-note"><?php echo $t('VEL_NOTE'); ?><?php echo $vel !== null ? ' ' . Text::sprintf('COM_COLORPACK_SHIELD_VEL_CHECKED', gmdate('Y-m-d H:i', $vel['at'])) : ''; ?></p>
+                        </div>
                     </section>
                 </div>
-            <?php endif; ?>
 
-            <?php $vel = $s['vulnerable']; ?>
-            <section class="card card-body" aria-labelledby="cps-vel-h">
-                <p class="text-uppercase small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_VEL_EYEBROW'); ?></p>
-                <h2 class="h5" id="cps-vel-h"><?php echo $vel === null ? Text::_('COM_COLORPACK_SHIELD_VEL_NEVER') : ($vel['count'] === 0 ? Text::_('COM_COLORPACK_SHIELD_VEL_NONE') : Text::sprintf('COM_COLORPACK_SHIELD_VEL_SOME', $vel['count'])); ?></h2>
-                <?php if ($vel !== null && $vel['found'] !== []) : ?>
-                    <ul class="cps-list">
-                        <?php foreach ($vel['found'] as $f) : ?>
-                            <li>
-                                <span class="cps-grow"><strong><?php echo $this->escape($f['name']); ?></strong> <span class="small text-muted"><?php echo Text::sprintf('COM_COLORPACK_SHIELD_VEL_INSTALLED', $this->escape($f['installed'])); ?> · <?php echo $f['fixed'] !== null ? Text::sprintf('COM_COLORPACK_SHIELD_VEL_FIXED_IN', $this->escape($f['fixed'])) : Text::_('COM_COLORPACK_SHIELD_VEL_NOFIX'); ?></span></span>
-                                <span class="badge <?php echo $f['sev'] === 'medium' ? 'bg-warning text-dark' : 'bg-danger'; ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_VEL_SEV_' . strtoupper($f['sev'])); ?></span>
-                                <a class="btn btn-sm btn-secondary" href="<?php echo $this->escape($f['url']); ?>" target="_blank" rel="noopener noreferrer"><?php echo Text::_('COM_COLORPACK_SHIELD_VEL_DETAILS'); ?></a>
-                            </li>
+                <div class="cps-col">
+                    <?php if ($hasLog) : ?>
+                        <section class="cps-glass cps-panel-d cps-timeline" aria-labelledby="cps-recent-h">
+                            <div class="cps-panel-h"><h3 id="cps-recent-h"><?php echo $t('RECENT_TITLE'); ?></h3></div>
+                            <?php if ($s['recent'] === []) : ?><p class="cps-panel-b"><?php echo $t('NONE_YET'); ?></p><?php endif; ?>
+                            <?php foreach ($s['recent'] as $r) : ?>
+                                <div class="cps-li cps-a-<?php echo $r['type']; ?>">
+                                    <b><i></i><?php echo $t('ATTACK_' . strtoupper($r['type'])); ?></b>
+                                    <?php if ($r['path'] !== '') : ?><code><?php echo $this->escape($r['path']); ?></code><?php endif; ?>
+                                    <span><?php echo gmdate('d/m H:i', $r['time'] + $s['offset']); ?> · <?php echo $t($r['blocked'] ? 'BLOCKED' : 'LOGGED_ONLY'); ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        </section>
+                    <?php endif; ?>
+
+                    <section class="cps-glass cps-panel-d" aria-labelledby="cps-scan-h">
+                        <div class="cps-panel-h"><h3 id="cps-scan-h"><?php echo $t('REPORT_SCAN'); ?></h3></div>
+                        <div class="cps-panel-b">
+                            <?php if ($scan === null) : ?>
+                                <p><?php echo $t('REPORT_SCAN_NEVER'); ?></p>
+                            <?php else : ?>
+                                <div class="cps-d-tiles">
+                                    <?php foreach ([['SEV_HIGH', $scan['high'], 'red'], ['SEV_MEDIUM', $scan['medium'], 'orange'], ['REPORT_CHANGED', $scan['changed'], 'blue']] as [$label, $n, $tone]) : ?>
+                                        <div class="cps-tone-<?php echo $n > 0 ? $tone : 'calm'; ?>"><strong><?php echo $number($n); ?></strong><span><?php echo $t($label); ?></span></div>
+                                    <?php endforeach; ?>
+                                </div>
+                                <p class="cps-d-note"><?php echo Text::sprintf('COM_COLORPACK_SHIELD_REPORT_SCAN_WHEN', gmdate('Y-m-d H:i', $scan['finished'] + $s['offset'])); ?></p>
+                            <?php endif; ?>
+                            <a class="cps-b" href="<?php echo $go('scan'); ?>"><?php echo $t($scan === null ? 'SCAN_START' : 'ACTION_SCAN'); ?></a>
+                        </div>
+                    </section>
+
+                    <?php if ($hasLog) : ?>
+                        <?php if (($adm['newIp'] ?? 0) > 0) : ?>
+                            <div class="cps-glass cps-panel-b"><p><?php echo $t('REPORT_NEWIP'); ?>: <b><?php echo $number($adm['newIp']); ?></b> · <a href="<?php echo $go('login'); ?>"><?php echo $t('ACTION_LOGIN'); ?></a></p></div>
+                        <?php endif; ?>
+                        <?php foreach (['topRules' => 'TOP_RULES', 'topPaths' => 'TOP_PATHS'] as $key => $label) : ?>
+                            <section class="cps-glass cps-panel-d cps-top-list">
+                                <div class="cps-panel-h"><h3><?php echo $t($label); ?></h3></div>
+                                <?php if ($s['week'][$key] === []) : ?><p class="cps-panel-b"><?php echo $t('NONE_YET'); ?></p><?php endif; ?>
+                                <?php foreach ($s['week'][$key] as $name => $count) : ?>
+                                    <div class="cps-kv" style="--w:<?php echo round($count / max(1, ...array_values($s['week'][$key])) * 100); ?>%"><code><?php echo $this->escape((string) $name); ?></code><b><?php echo $number((int) $count); ?></b></div>
+                                <?php endforeach; ?>
+                            </section>
                         <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
-                <p class="small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_VEL_NOTE'); ?><?php echo $vel !== null ? ' ' . Text::sprintf('COM_COLORPACK_SHIELD_VEL_CHECKED', gmdate('Y-m-d H:i', $vel['at'])) : ''; ?></p>
-                <form class="d-flex flex-wrap gap-2 align-items-center mt-3" action="<?php echo Route::_('index.php?option=com_colorpack_shield&task=dashboard.checkVulnerable'); ?>" method="post">
-                    <button type="submit" class="btn btn-sm <?php echo $vel === null ? 'btn-primary' : 'btn-secondary'; ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_VEL_CHECK_NOW'); ?></button>
-                    <?php echo \Joomla\CMS\HTML\HTMLHelper::_('form.token'); ?>
-                </form>
-            </section>
+                        <section class="cps-glass cps-panel-d">
+                            <div class="cps-panel-h"><h3><?php echo $t('BY_APP'); ?></h3></div>
+                            <?php if ($s['week']['byClient'] === []) : ?><p class="cps-panel-b"><?php echo $t('NONE_YET'); ?></p><?php endif; ?>
+                            <?php if ($s['week']['byClient'] !== []) : ?>
+                                <div class="cps-panel-b cps-d-tiles">
+                                    <?php foreach ($s['week']['byClient'] as $client => $c) : ?>
+                                        <div class="cps-tone-blue"><strong><?php echo $number($c['blocked']); ?><small> / <?php echo $number($c['detected']); ?></small></strong><span><?php echo $t('CLIENT_' . strtoupper($client)); ?></span></div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                            <p class="cps-panel-b cps-d-note"><?php echo $t('BY_APP_NOTE'); ?></p>
+                        </section>
+                    <?php endif; ?>
 
-            <?php if ($s['score'] !== null) : ?>
-                <details class="card card-body">
-                    <summary><?php echo Text::_('COM_COLORPACK_SHIELD_CHECKS_ALL'); ?>
-                        <span class="badge bg-success"><?php echo (int) $s['plan']['counts']['ok']; ?></span>
-                        <span class="badge bg-warning text-dark"><?php echo (int) ($s['plan']['counts']['warn'] + $s['plan']['counts']['bad']); ?></span>
-                        <span class="badge"><?php echo (int) $s['plan']['counts']['unknown']; ?></span></summary>
-                    <div>
-                        <?php foreach ($s['score']['items'] as $it) : $id = strtoupper($it['id']); $st = $it['status']; $act = DashboardPlanner::action($it['id'], $st); ?>
-                            <div class="cps-row">
-                                <span class="cps-dot <?php echo $dot[$st] ?? ''; ?>" aria-hidden="true"></span>
-                                <div class="cps-grow"><strong><?php echo Text::_('COM_COLORPACK_SHIELD_ITEM_' . $id); ?></strong> · <span class="small text-muted"><?php echo Text::_('COM_COLORPACK_SHIELD_STATUS_' . strtoupper($st)); ?></span><div class="small"><?php echo Text::_('COM_COLORPACK_SHIELD_ITEM_' . $id . '_' . strtoupper($st)); ?></div></div>
-                                <?php if ($st !== 'ok' && $act['screen'] !== null) : ?>
-                                    <a class="btn btn-sm btn-secondary" href="<?php echo $go($act['screen'], $act['field']); ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_ACTION_' . strtoupper($act['screen'])); ?></a>
+                    <?php if ($score !== null) : ?>
+                        <section class="cps-glass cps-panel-d cps-checks" aria-labelledby="cps-checks-h">
+                            <div class="cps-panel-h"><h3 id="cps-checks-h"><?php echo $t('SCORE_TITLE'); ?></h3></div>
+                            <div class="cps-panel-b">
+                                <div class="cps-meter" aria-hidden="true"><i style="width:<?php echo round(\count($passed) / max(1, (int) $score['total']) * 100); ?>%"></i></div>
+                                <p><?php echo Text::sprintf('COM_COLORPACK_SHIELD_SCORE_TESTED', (int) $score['tested'], (int) $score['total']); ?></p>
+                                <p class="cps-d-note"><?php echo $t('SCORE_NOTE'); ?></p>
+                                <?php if ($passed !== []) : ?>
+                                    <details>
+                                        <summary><?php echo Text::sprintf('COM_COLORPACK_SHIELD_PASSED_N', \count($passed)); ?></summary>
+                                        <ul>
+                                            <?php foreach ($passed as $it) : ?><li><?php echo $t('ITEM_' . strtoupper($it['id'])); ?></li><?php endforeach; ?>
+                                        </ul>
+                                    </details>
                                 <?php endif; ?>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
-                </details>
-            <?php endif; ?>
+                        </section>
+                    <?php endif; ?>
+                </div>
+            </div>
         <?php endif; ?>
     </div>
 

@@ -120,6 +120,32 @@ require __DIR__ . '/file_scanner_tests.php';
 require __DIR__ . '/scanner_actions_tests.php';
 require __DIR__ . '/dashboard_tests.php';
 require __DIR__ . '/mfa_tests.php';
+
+echo "== Security audit 0.17.3 ==\n";
+defined('ABSPATH') || define('ABSPATH', __DIR__ . '/');
+require_once __DIR__ . '/../colorpack-shield/src/Mfa/MfaStore.php';
+$cpsMeta = [];
+if (!function_exists('get_user_meta')) {
+    function get_user_meta($id, $key, $single = false) { global $cpsMeta; return $cpsMeta[$id][$key] ?? ''; }
+    function update_user_meta($id, $key, $value) { global $cpsMeta; $cpsMeta[$id][$key] = $value; }
+    function delete_user_meta($id, $key) { global $cpsMeta; unset($cpsMeta[$id][$key]); }
+}
+$ms = \Colorpack\WP\ColorpackShield\Mfa\MfaStore::class;
+$ms::startEnrollment(7, 'AAAA');
+$ms::confirm(7, ['h1']);
+$ms::startEnrollment(7, 'BBBB');
+ok('MFA: "start" cannot replace a confirmed second factor', $ms::hasConfirmedMfa(7) && $ms::get(7)['secret'] === 'AAAA');
+$ms::cancelEnrollment(7);
+ok('MFA: "cancel" cannot remove a confirmed second factor', $ms::hasConfirmedMfa(7) && $ms::get(7)['backup_codes'] === ['h1']);
+$ms::startEnrollment(8, 'CCCC');
+$ms::cancelEnrollment(8);
+ok('MFA: an unfinished enrolment can still be cancelled', $ms::get(8)['secret'] === null);
+
+$lf = tempnam(sys_get_temp_dir(), 'cps');
+(new \Colorpack\WP\ColorpackShield\Admin\ActivityLog($lf))->write('BLOCK', ['client' => 'site', 'shield' => 'xss', 'src' => 'JSON', 'key' => 'x shield=sqli src=GET key=id', 'uri' => '/a?b=1 shield=sqli', 'file' => 'my photo shield=sqli.php', 'detail' => 'd key=z', 'sample' => 'a b=c'], '203.0.113.9');
+$lr = \Colorpack\WP\ColorpackShield\Admin\LogReader::parseLine(trim((string) file_get_contents($lf)))['f'];
+unlink($lf);
+ok('log: no value can forge another field of the line', $lr['shield'] === 'xss' && $lr['src'] === 'JSON' && !str_contains($lr['key'], ' ') && $lr['uri'] === '/a?b=1%20shield=sqli' && str_starts_with($lr['file'], 'my photo') && $lr['sample'] === 'a b=c');
 require __DIR__ . '/ip_country_tests.php';
 require __DIR__ . '/settings_tests.php';
 require __DIR__ . '/guard_tests.php';

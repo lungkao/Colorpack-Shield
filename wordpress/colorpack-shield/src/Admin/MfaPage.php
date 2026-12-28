@@ -169,7 +169,7 @@ final class MfaPage
         check_admin_referer(self::NONCE);
         self::guard();
 
-        MfaStore::disable(get_current_user_id());
+        MfaStore::cancelEnrollment(get_current_user_id());
         wp_safe_redirect(self::url());
         exit;
     }

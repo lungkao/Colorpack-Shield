@@ -173,7 +173,7 @@ final class Bootstrap
 
             if ($threat !== null) {
                 $ref = BlockPage::newRef();
-                self::log('BLOCK', ['client' => $client, 'ref' => $ref, 'kind' => 'upload', 'reason' => $threat->reason, 'uri' => self::uri(), 'file' => $threat->file . ' detail=' . $threat->detail]);
+                self::log('BLOCK', ['client' => $client, 'ref' => $ref, 'kind' => 'upload', 'reason' => $threat->reason, 'uri' => self::uri(), 'file' => $threat->file, 'detail' => $threat->detail]);
                 self::forbid($ref);
             }
         }

@@ -55,7 +55,21 @@ final class ActivityLog
         foreach ($fields as $key => $value) {
             // One event, one line: a hostile value must not be able to forge a second log line
             // by smuggling a tab or newline into a field (e.g. a crafted "uri" or "sample").
-            $parts[] = $key . '=' . (preg_replace('/[\x00-\x1f\x7f]/', '?', $value) ?? '');
+            $value = preg_replace('/[\x00-\x1f\x7f]/', '?', $value) ?? '';
+
+            // Nor may it read back as another field of this line. "sample" is last and read whole; an address
+            // keeps its "=", a file name keeps its spaces.
+            if ($key !== 'sample') {
+                if ($key !== 'uri') {
+                    $value = str_replace('=', '%3D', $value);
+                }
+
+                if ($key !== 'file' && $key !== 'detail') {
+                    $value = str_replace(' ', '%20', $value);
+                }
+            }
+
+            $parts[] = $key . '=' . $value;
         }
 
         $line = sprintf(

@@ -3,6 +3,18 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
+## 0.17.3 (Joomla and WordPress)
+
+- **A new Dashboard**: the score and the things to act on at the top, a chart of the last 7 days of attacks with the
+  kinds ranked, the latest attacks, and each section in its own look. The chart counts what is in the log: identical
+  administrator login events are written at most once a minute, so the real number can be higher.
+- The header of every screen shows the version and the site, with the language switch beside it.
+- **Security fix (both)**: a request could name a field so that its log line read as another one, so the Activity
+  screen showed the wrong field and its "Allow" button could open a check the attacker chose. Update, and review the
+  exceptions you added with that button.
+- **Security fix (WordPress)**: "cancel" and "start" could remove or replace a working second factor without a code.
+- Protection rules are unchanged.
+
 ## 0.17.2 (Joomla and WordPress)
 
 - **Three old, severe flaws are now refused for sites that have not updated**: YOOtheme Pro's image handler writing

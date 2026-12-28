@@ -44,6 +44,9 @@ class DashboardModel extends BaseDatabaseModel
             'week'      => null,
             'plan'      => null,
             'daily'     => [],
+            'attacks'   => [],
+            'recent'    => [],
+            'offset'    => 0,
             'change'    => null,
             'admin'     => null,
             'scan'      => null,
@@ -55,7 +58,7 @@ class DashboardModel extends BaseDatabaseModel
         }
 
         $out['score'] = ScoreCalculator::calculate($plugin->facts($plugin->params()));
-        $out['plan']  = DashboardPlanner::plan($out['score'], 4);
+        $out['plan']  = DashboardPlanner::plan($out['score'], \count($out['score']['items']));
         ShieldEvents::scoreComputed($out['score'], $out['version']);
         $out['scan']  = $this->lastScan();
         $out['vulnerable'] = $this->vulnerable();
@@ -63,6 +66,10 @@ class DashboardModel extends BaseDatabaseModel
         $out['log']   = ['readable' => $log['readable'], 'truncated' => $log['truncated'], 'size' => $log['size']];
 
         if ($log['readable']) {
+            $zone           = new \DateTimeZone((string) \Joomla\CMS\Factory::getApplication()->get('offset', 'UTC') ?: 'UTC');
+            $out['offset']  = $zone->getOffset(new \DateTimeImmutable('@' . $now));
+            $out['attacks'] = LogStats::dailyByType($log['entries'], $now, 7, $out['offset']);
+            $out['recent']  = LogStats::recent($log['entries'], $now, 6);
             $out['day']  = LogStats::window($log['entries'], $now, 86400);
             $out['week'] = LogStats::window($log['entries'], $now, 86400 * 7);
             $out['daily']  = LogStats::daily($log['entries'], $now, 7);

@@ -879,6 +879,31 @@ ipCheck('daily: counts per type on the right day; older, future and other types 
 ipCheck('daily: the number of days is clamped to 1–90', count(LogStats::daily([], $dyNow, 0)) === 1 && count(LogStats::daily([], $dyNow, 9999)) === 90);
 ipCheck('unique blocked addresses: each address once, only BLOCK, only in the window, only with an address', LogStats::uniqueBlockedIps([$dyE(10, 'BLOCK', ['ip' => '1.1.1.1']), $dyE(20, 'BLOCK', ['ip' => '1.1.1.1']), $dyE(30, 'BLOCK', ['ip' => '2.2.2.2']), $dyE(40, 'DETECT', ['ip' => '3.3.3.3']), $dyE(50, 'BLOCK', ['ip' => '']), $dyE(60, 'BLOCK'), $dyE(86400 * 9, 'BLOCK', ['ip' => '4.4.4.4'])], $dyNow, 86400) === 2);
 ipCheck('change against the period before: whole percent, up and down; nothing to compare with → null', LogStats::change(118, 100) === 18 && LogStats::change(94, 100) === -6 && LogStats::change(5, 0) === null && LogStats::change(0, 50) === -100);
+$at = static fn (int $ago, string $type, array $f = []): array => ['time' => $dyNow - $ago, 'type' => $type, 'f' => $f];
+$types = [
+    'login' => ['kind' => 'lockout'], 'probe' => ['shield' => 'path', 'rule' => 'admin_tool_probe'], 'sqli' => ['shield' => 'path', 'rule' => 'path_sqli'],
+    'xss' => ['shield' => 'xss', 'rule' => 'x1'], 'file' => ['shield' => 'lfi', 'rule' => 'l1'], 'other' => ['shield' => 'header', 'rule' => 'h1'],
+];
+ipCheck('attack type: each kind of log line lands in one of the six groups', array_map(static fn (array $f): string => LogStats::attackType($f), $types) === array_combine(array_keys($types), array_keys($types)));
+ipCheck('attack type: upload, country and rate blocks are not login guessing', array_map(static fn (string $k): string => LogStats::attackType(['kind' => $k]), ['upload', 'geo', 'rate', 'login_rate', 'gate']) === ['other', 'other', 'other', 'login', 'login']);
+
+require_once dirname(__DIR__) . '/plugins/system/colorpack_shield/src/Waf/LogValue.php';
+$lvEvil = 'x shield=sqli rule=sql_comment src=GET key=id';
+$lvLine = static fn (string $middle): array => \Colorpack\Component\ColorpackShield\Administrator\Core\LogReader::parseLine("2026-12-28T06:00:00+00:00\tWARNING\t-\tcolorpack_shield\tBLOCK client=site ref=ABCD1234 shield=xss rule=r1 src=JSON " . $middle)['f'];
+$lv = \Colorpack\Plugin\System\ColorpackShield\Waf\LogValue::class;
+$lvF = $lvLine('key=' . $lv::field($lvEvil) . ' ip=203.0.113.9 uri=' . $lv::uri('/a?b=1 shield=sqli') . ' sample=s');
+ipCheck('log value: a field name cannot forge other fields of the line', $lvF['shield'] === 'xss' && $lvF['src'] === 'JSON' && $lvF['rule'] === 'r1' && $lvF['uri'] === '/a?b=1%20shield=sqli' && !str_contains($lvF['key'], ' '));
+$lvF = $lvLine('kind=upload file=' . $lv::text('my photo shield=sqli src=POST key=id.php') . ' detail=d ip=203.0.113.9');
+ipCheck('log value: a file name keeps its spaces and forges nothing', $lvF['shield'] === 'xss' && !isset($lvF['key']) && str_starts_with($lvF['file'], 'my photo'));
+ipCheck('log value: ordinary names are unchanged', $lv::field('jform[title]') === 'jform[title]' && $lv::uri('/index.php?option=com_content&id=1') === '/index.php?option=com_content&id=1');
+$by = LogStats::dailyByType([$at(10, 'BLOCK', ['shield' => 'sqli']), $at(20, 'DETECT', ['shield' => 'sqli']), $at(30, 'BLOCK', ['kind' => 'gate']), $at(40, 'LOCK'), $at(50, 'ALERT'), $at(86400 * 30, 'BLOCK'), $at(-50, 'BLOCK')], $dyNow, 7);
+ipCheck('daily by type: seven days oldest first, BLOCK and DETECT counted once each, lock and alert lines and out-of-range lines not', count($by) === 7 && $by[6]['total'] === 3 && $by[6]['types']['sqli'] === 2 && $by[6]['types']['login'] === 1 && array_sum(array_column($by, 'total')) === 3 && array_keys($by[0]['types']) === LogStats::ATTACK_TYPES);
+$late = intdiv($dyNow, 86400) * 86400 - 3600; // 23:00 UTC yesterday is already today at UTC+7
+$tz   = LogStats::dailyByType([['time' => $late, 'type' => 'BLOCK', 'f' => ['shield' => 'xss']]], $late + 7200, 2, 25200);
+ipCheck('daily by type: days follow the site time offset', $tz[1]['total'] === 1 && $tz[1]['date'] === gmdate('Y-m-d', $late + 25200));
+$rc = LogStats::recent([$at(300, 'BLOCK', ['shield' => 'sqli', 'uri' => '/index.php?id=1%20union']), $at(100, 'DETECT', ['shield' => 'xss', 'uri' => '-']), $at(200, 'ALERT'), $at(-10, 'BLOCK')], $dyNow, 5);
+ipCheck('recent attacks: newest first, path without its query string, only BLOCK and DETECT up to now', count($rc) === 2 && $rc[0]['type'] === 'xss' && $rc[0]['path'] === '' && $rc[0]['blocked'] === false && $rc[1]['path'] === '/index.php' && $rc[1]['blocked'] === true);
+ipCheck('recent attacks: no more than asked for', count(LogStats::recent([$at(1, 'BLOCK'), $at(2, 'BLOCK'), $at(3, 'BLOCK')], $dyNow, 2)) === 2);
 $ae = LogStats::adminEvents([$dyE(10, 'BLOCK', ['client' => 'administrator']), $dyE(20, 'BLOCK', ['client' => 'site']), $dyE(30, 'LOCK', ['client' => 'administrator']), $dyE(40, 'ALERT', ['kind' => 'newip']), $dyE(50, 'ALERT', ['kind' => 'newadmin']), $dyE(60, 'ALERT', ['kind' => 'lockout']),
     $dyE(70, 'OBSERVE', ['client' => 'administrator']), $dyE(80, 'OBSERVE', ['client' => 'site']), $dyE(86400 * 9, 'LOCK')], $dyNow, 86400);
 ipCheck('administrator events: only admin blocks, locks, observe, and the two alert kinds that matter; window respected', $ae === ['blockedAdmin' => 1, 'locks' => 1, 'newIp' => 1, 'newAdmin' => 1, 'observed' => 1]);

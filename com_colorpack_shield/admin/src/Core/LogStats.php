@@ -16,6 +16,9 @@ final class LogStats
 {
     public const TOP = 5;
 
+    /** The groups the Dashboard chart shows, in the order (and colour) it always shows them. */
+    public const ATTACK_TYPES = ['login', 'probe', 'sqli', 'xss', 'file', 'other'];
+
     /**
      * @param  array<int,array{time:int,type:string,f:array<string,string>}>  $entries
      *
@@ -159,6 +162,83 @@ final class LogStats
         }
 
         return array_values($out);
+    }
+
+    /**
+     * Which chart group one BLOCK or DETECT line belongs to.
+     *
+     * @param  array<string,string>  $f
+     */
+    public static function attackType(array $f): string
+    {
+        // Upload, country and rate blocks carry a "kind" too; they are not somebody trying to log in.
+        if (isset($f['kind'])) {
+            return \in_array($f['kind'], ['gate', 'lockout', 'login_rate'], true) ? 'login' : 'other';
+        }
+
+        return match ($f['shield'] ?? '') {
+            'sqli'       => 'sqli',
+            'xss'        => 'xss',
+            'lfi', 'rfi' => 'file',
+            'path'       => match ($f['rule'] ?? '') {
+                'path_sqli'                        => 'sqli',
+                'path_xss'                         => 'xss',
+                'path_traversal', 'path_wrapper'   => 'file',
+                default                            => 'probe',
+            },
+            default      => 'other',
+        };
+    }
+
+    /**
+     * Attacks (blocked and logged-only) per day and group, oldest day first. $offset is the site's
+     * time difference from UTC in seconds, so a day is the day the administrator lived through.
+     *
+     * @param  array<int,array{time:int,type:string,f:array<string,string>}>  $entries
+     *
+     * @return array<int,array{date:string,total:int,types:array<string,int>}>
+     */
+    public static function dailyByType(array $entries, int $now, int $days, int $offset = 0): array
+    {
+        $days  = max(1, min(90, $days));
+        $today = intdiv($now + $offset, 86400);
+        $out   = [];
+
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $out[$today - $i] = ['date' => gmdate('Y-m-d', ($today - $i) * 86400), 'total' => 0, 'types' => array_fill_keys(self::ATTACK_TYPES, 0)];
+        }
+
+        foreach ($entries as $e) {
+            $d = intdiv($e['time'] + $offset, 86400);
+
+            if (($e['type'] !== 'BLOCK' && $e['type'] !== 'DETECT') || $e['time'] > $now || !isset($out[$d])) {
+                continue;
+            }
+
+            $out[$d]['total']++;
+            $out[$d]['types'][self::attackType($e['f'])]++;
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * The latest attacks, newest first. The path never carries the query string.
+     *
+     * @param  array<int,array{time:int,type:string,f:array<string,string>}>  $entries
+     *
+     * @return array<int,array{time:int,type:string,path:string,blocked:bool}>
+     */
+    public static function recent(array $entries, int $now, int $limit): array
+    {
+        $hits = array_values(array_filter($entries, static fn (array $e): bool => ($e['type'] === 'BLOCK' || $e['type'] === 'DETECT') && $e['time'] <= $now));
+        usort($hits, static fn (array $a, array $b): int => $b['time'] <=> $a['time']);
+
+        return array_map(static function (array $e): array {
+            $uri = $e['f']['uri'] ?? '-';
+
+            return ['time' => $e['time'], 'type' => self::attackType($e['f']), 'path' => $uri === '-' ? '' : self::pathShape($uri), 'blocked' => $e['type'] === 'BLOCK'];
+        }, \array_slice($hits, 0, max(0, $limit)));
     }
 
     /**

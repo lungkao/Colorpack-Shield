@@ -24,6 +24,9 @@ trait ScreenTrait
     /** True for people who may change settings (core.admin); everyone else only looks. */
     public bool $canChange = false;
 
+    /** The installed Shield version, shown in the header of every screen. */
+    public string $shieldVersion = '';
+
     protected function prepare(string $screen): void
     {
         $app = Factory::getApplication();
@@ -31,6 +34,9 @@ trait ScreenTrait
         \Colorpack\Component\ColorpackShield\Administrator\Service\Locale::apply();
 
         $this->screen    = $screen;
+        $this->shieldVersion = (new \Colorpack\Component\ColorpackShield\Administrator\Service\ShieldPlugin(
+            Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class)
+        ))->version();
         $this->canChange = $app->getIdentity()->authorise('core.admin', 'com_colorpack_shield');
 
         $this->getDocument()->getWebAssetManager()

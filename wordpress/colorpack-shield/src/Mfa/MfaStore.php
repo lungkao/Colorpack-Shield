@@ -42,10 +42,24 @@ final class MfaStore
     /** Begins (or restarts) enrollment with a fresh secret - not active until confirm() is called. */
     public static function startEnrollment(int $userId, string $secret): void
     {
-        $d           = self::get($userId);
+        $d = self::get($userId);
+
+        // A working second factor is only replaced after disable(), which asks for a current code.
+        if ($d['confirmed']) {
+            return;
+        }
+
         $d['secret'] = $secret;
         $d['confirmed'] = false;
         update_user_meta($userId, self::META_KEY, $d);
+    }
+
+    /** Drops an enrollment that was never confirmed; a working second factor is left alone. */
+    public static function cancelEnrollment(int $userId): void
+    {
+        if (!self::get($userId)['confirmed']) {
+            self::disable($userId);
+        }
     }
 
     /**
