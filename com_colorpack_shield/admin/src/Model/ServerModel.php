@@ -15,6 +15,7 @@ use Colorpack\Plugin\System\ColorpackShield\Export\AdminAllowSnippet;
 use Colorpack\Plugin\System\ColorpackShield\Export\ApachePathPolicy;
 use Colorpack\Plugin\System\ColorpackShield\Export\HtaccessBlock;
 use Colorpack\Plugin\System\ColorpackShield\Export\NginxPathPolicy;
+use Colorpack\Plugin\System\ColorpackShield\Export\WpBotPolicy;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\CMS\Uri\Uri;
 
@@ -26,6 +27,11 @@ use Joomla\CMS\Uri\Uri;
  */
 class ServerModel extends BaseDatabaseModel
 {
+    /** Seconds to wait for this site to answer itself: shared and busy servers can need 20 for a front page. */
+    private const WAIT = 30;
+
+    private const CONNECT_WAIT = 10;
+
     /**
      * @param  array<string,mixed>  $request  GET values
      *
@@ -40,12 +46,16 @@ class ServerModel extends BaseDatabaseModel
         }
 
         $params = $plugin->params();
-        $typed  = \is_string($request['allow'] ?? null) ? $request['allow'] : '';
+        // First visit (the options form not sent): start from the block already in .htaccess, if any.
+        $file   = $this->manager()->path();
+        $saved  = is_file($file) ? HtaccessBlock::read((string) @file_get_contents($file)) : null;
+        $sent   = \is_string($request['allow'] ?? null);
+        $typed  = $sent ? $request['allow'] : implode("\n", $saved['allow'] ?? []);
         // Start from the plugin's own path allow-list: its plain "/path" lines are legitimate direct requests too.
         $base   = ServerDetector::parseAllow((string) ($params['path_allow'] ?? ''), [ApachePathPolicy::class, 'validate']);
         $own    = ServerDetector::parseAllow($typed, [ApachePathPolicy::class, 'validate']);
         $allow  = array_values(array_unique(array_merge($base['ok'], $own['ok'])));
-        $code   = !empty($request['codedirs']);
+        $code   = $sent ? !empty($request['codedirs']) : ($saved['code_dirs'] ?? false);
 
         return [
             'installed' => true,
@@ -53,8 +63,10 @@ class ServerModel extends BaseDatabaseModel
             'allowText' => $typed,
             'bad'       => $own['bad'],
             'codedirs'  => $code,
+            'saved'     => $saved,
             'apache'    => ApachePathPolicy::render($allow, $code),
             'nginx'     => NginxPathPolicy::render($allow, $code),
+            'wpbots'    => WpBotPolicy::nginx(),
             'verify'    => $plugin->storedVerify(),
             'htaccess'  => $this->manager()->state() + ['canAsk' => $this->canAsk()],
             'adminList' => [
@@ -74,13 +86,14 @@ class ServerModel extends BaseDatabaseModel
         return match ($target) {
             'apache' => ApachePathPolicy::render($allow, $code),
             'nginx'  => NginxPathPolicy::render($allow, $code),
+            'nginx-wpbots' => WpBotPolicy::nginx(),
             default  => null,
         };
     }
 
     /**
      * Ask this site, at its own address, for the fixed list of files. HEAD requests, no redirects,
-     * short timeouts, certificate checked. Stores the result for the dashboard.
+     * certificate checked. Stores the result for the dashboard.
      *
      * @return array{result:string,statuses:array<string,int>}
      */
@@ -134,6 +147,7 @@ class ServerModel extends BaseDatabaseModel
             'hsts'      => !empty($request['hsts']),
             'samesite'  => !empty($request['samesite']),
             'code_dirs' => !empty($request['codedirs']),
+            'wp_bots'   => !empty($request['wpbots']),
         ]);
 
         $r = $this->manager()->apply($block);
@@ -153,7 +167,7 @@ class ServerModel extends BaseDatabaseModel
             $seen = false;
             $ch   = curl_init($url);
             curl_setopt_array($ch, [
-                CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => self::WAIT, CURLOPT_CONNECTTIMEOUT => self::CONNECT_WAIT,
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_USERAGENT => 'ColorpackShield-verify',
                 CURLOPT_HEADERFUNCTION => static function ($c, string $line) use (&$seen, $name): int {
                     if (stripos($line, $name . ':') === 0) {
@@ -173,7 +187,7 @@ class ServerModel extends BaseDatabaseModel
             return null;
         }
 
-        $h = @get_headers($url, false, stream_context_create(['http' => ['method' => 'HEAD', 'timeout' => 6, 'follow_location' => 0, 'ignore_errors' => true]]));
+        $h = @get_headers($url, false, stream_context_create(['http' => ['method' => 'HEAD', 'timeout' => self::WAIT, 'follow_location' => 0, 'ignore_errors' => true]]));
 
         if (!\is_array($h)) {
             return null;
@@ -195,12 +209,12 @@ class ServerModel extends BaseDatabaseModel
         }
 
         if (!\function_exists('curl_init')) {
-            // No curl on this host: PHP's own http wrapper, HEAD only, no redirects, short timeout.
+            // No curl on this host: PHP's own http wrapper, HEAD only, no redirects, the same wait.
             if (!filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)) {
                 return 0;
             }
 
-            $ctx = stream_context_create(['http' => ['method' => 'HEAD', 'timeout' => 6, 'follow_location' => 0, 'ignore_errors' => true, 'user_agent' => 'ColorpackShield-verify']]);
+            $ctx = stream_context_create(['http' => ['method' => 'HEAD', 'timeout' => self::WAIT, 'follow_location' => 0, 'ignore_errors' => true, 'user_agent' => 'ColorpackShield-verify']]);
             $h   = @get_headers($url, false, $ctx);
 
             return \is_array($h) && isset($h[0]) && preg_match('~^HTTP/\S+ (\d{3})~', $h[0], $m) ? (int) $m[1] : 0;
@@ -211,8 +225,8 @@ class ServerModel extends BaseDatabaseModel
             CURLOPT_NOBODY         => true,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_TIMEOUT        => 6,
-            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT        => self::WAIT,
+            CURLOPT_CONNECTTIMEOUT => self::CONNECT_WAIT,
             CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,

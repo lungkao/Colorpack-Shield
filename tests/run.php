@@ -581,12 +581,14 @@ require __DIR__ . "/ai_history_clear_tests.php";
 require __DIR__ . "/file_scanner_tests.php";
 require __DIR__ . "/scanner_actions_tests.php";
 require __DIR__ . "/htaccess_block_tests.php";
+require __DIR__ . "/wp_bot_tests.php";
 require __DIR__ . "/apache_rig_tests.php";
 require __DIR__ . "/nginx_rig_tests.php";
 require __DIR__ . "/gemini_tests.php";
 require __DIR__ . "/vel_tests.php";
 require __DIR__ . "/activity_view_tests.php";
 require __DIR__ . "/html_comment_tests.php";
+require __DIR__ . "/pack_tests.php";
 
 echo "\n";
 echo "PASS: $pass   FAIL: $fail\n";

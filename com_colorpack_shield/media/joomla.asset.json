@@ -12,9 +12,17 @@
       "weight": 10
     },
     {
+      "name": "com_colorpack_shield.scanlive",
+      "type": "script",
+      "uri": "com_colorpack_shield/scan-live.js",
+      "attributes": { "defer": true },
+      "weight": 9
+    },
+    {
       "name": "com_colorpack_shield.admin",
       "type": "script",
       "uri": "com_colorpack_shield/cps.js",
+      "dependencies": ["com_colorpack_shield.scanlive"],
       "attributes": { "defer": true },
       "weight": 10
     }

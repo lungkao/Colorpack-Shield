@@ -3,6 +3,48 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
+## 0.17.0 (Joomla)
+
+- **WordPress bots are refused before PHP starts.** Requests for `wp-login.php`, `wp-admin`, `wp-includes`,
+  `xmlrpc.php` and the like now get a 403 from the web server itself. On shared hosting, open the Server screen and apply
+  or update the `.htaccess` block with **Block WordPress bots** ticked — updating Shield alone does not change your
+  `.htaccess`. On a server you administer, the same screen gives an nginx block to paste. There are no exceptions: do not
+  use it on a site that has a WordPress installed inside it, or one moved from WordPress that still serves
+  files or redirects under `wp-content`. A request refused here never reaches Shield, so it is not banned by the
+  targeted-attack ban and does not appear in Activity.
+- **Slow sites can apply the `.htaccess` block.** Shield now waits up to 30 seconds (was 6) for the site to answer,
+  finishes the check even if the browser gives up, says when the site simply did not answer, and shows these messages in
+  your chosen language.
+- **Updating the `.htaccess` block now starts from your current choices** (HSTS, SameSite, code folders and their
+  exceptions) instead of switching them back to the defaults.
+
+## 0.16.2 (Joomla and WordPress)
+
+- **The file scan is gentler on the server.** It now rests between steps about as long as the last step took (between
+  0.75 and 10 seconds) instead of asking again at once, so a full scan takes longer but leaves room for visitors. After a
+  server error it waits 5, 15, 30, 60 and then 120 seconds before trying again, instead of giving up after a few quick
+  retries. On Joomla a scan step also releases the session, so your other admin pages do not wait for it.
+
+## 0.16.1 (Joomla and WordPress)
+
+- **Fewer false alarms in pictures.** The check for PHP hidden in an image or PDF reported ordinary photos whose
+  compressed data happened to spell a short tag such as `<?` followed by one letter. A short tag now has to be followed by
+  something that is really code. It also catches shapes it missed before (`<?php` followed by a comment or `@`,
+  `<?=$_GET[...]`).
+
+## 0.16.0 (Joomla and WordPress)
+
+- **File scan shows that it is working.** An animated bar and elapsed time, counters for files and PHP files, the
+  folder being walked, and the newest findings as they are found. From the second scan on it also estimates percent and
+  time left. It says when the host is slow to answer. The screen now updates about every 1.5 seconds (was up to 6).
+  A scan whose step failed now continues where it stopped instead of starting over.
+- **Signed rule updates.** Extra detection rules can arrive between releases. Only a rule pack with a valid Colorpack
+  signature is accepted; a new rule logs before it blocks. On by default (**Signed rule updates** setting); packs are
+  delivered by the Shield Fleet add-on 1.1.0 or newer.
+- **Scanner catches more.** Signatures for search-engine cloakers, web shells that split their URL to hide it, loaders
+  that run a file from inside a zip, password gates read from a cookie or form field, encoded URLs, an `.htaccess` that
+  only lets the attacker's PHP files run, and the `lock360.php` name.
+
 ## 0.15.1 (Joomla and WordPress)
 
 - **HTML with a comment is no longer refused.** The SQL shield took the opening of an HTML comment (`<!-- note -->`)

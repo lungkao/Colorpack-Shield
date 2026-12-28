@@ -20,6 +20,27 @@ $day  = static fn (int $t): string => $t > 0 ? gmdate('Y-m-d H:i', $t) . ' UTC' 
 $fl   = $s['findList'];
 $fc   = $fl['criteria'] ?? ['sev' => '', 'text' => ''];
 $flQ  = array_filter(['option' => 'com_colorpack_shield', 'view' => 'scan', 'sev' => $fc['sev'], 'q' => $fc['text']], static fn ($v) => $v !== '' && $v !== []);
+$liveLabels = [
+    'starting' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_STARTING'),
+    'running' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_RUNNING'),
+    'percent' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_PERCENT'),
+    'left' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_LEFT'),
+    'elapsed' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_ELAPSED'),
+    'current' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_CURRENT'),
+    'seen' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_SEEN'),
+    'php' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_PHP'),
+    'findings' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_FINDINGS'),
+    'slow' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_SLOW'),
+    'retry' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_RETRY'),
+    'keep' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_KEEP'),
+    'done' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_DONE'),
+    'doneClean' => Text::_('COM_COLORPACK_SHIELD_SCAN_LIVE_DONE_CLEAN'),
+    'fail' => Text::_('COM_COLORPACK_SHIELD_SCAN_JSFAIL'),
+    'cont' => Text::_('COM_COLORPACK_SHIELD_SCAN_CONTINUE'),
+    'high' => Text::_('COM_COLORPACK_SHIELD_SEV_HIGH'),
+    'medium' => Text::_('COM_COLORPACK_SHIELD_SEV_MEDIUM'),
+    'low' => Text::_('COM_COLORPACK_SHIELD_SEV_LOW'),
+];
 $flUrl = static fn (array $extra): string => Route::_('index.php?' . http_build_query($extra + $flQ));
 ?>
 <div id="cps-app" class="j-main-container">
@@ -38,13 +59,9 @@ $flUrl = static fn (array $extra): string => Route::_('index.php?' . http_build_
                             data-step="<?php echo $this->escape(Route::_('index.php?option=com_colorpack_shield&task=scan.step&format=json', false)); ?>"
                             data-resume="<?php echo $s['running'] !== null ? '1' : '0'; ?>"
                             data-token="<?php echo $this->escape(\Joomla\CMS\Session\Session::getFormToken()); ?>"
-                            data-msg-run="<?php echo $this->escape(Text::_('COM_COLORPACK_SHIELD_SCAN_RUNNING')); ?>"
-                            data-msg-done="<?php echo $this->escape(Text::_('COM_COLORPACK_SHIELD_SCAN_DONE')); ?>"
-                            data-msg-fail="<?php echo $this->escape(Text::_('COM_COLORPACK_SHIELD_SCAN_JSFAIL')); ?>"
-                            data-msg-files="<?php echo $this->escape(Text::_('COM_COLORPACK_SHIELD_SCAN_PROGRESS')); ?>"><?php echo Text::_($s['running'] !== null ? 'COM_COLORPACK_SHIELD_SCAN_CONTINUE' : 'COM_COLORPACK_SHIELD_SCAN_START'); ?></button>
-                    <span id="cps-scan-status" class="small" role="status" aria-live="polite"></span>
+                            data-labels="<?php echo $this->escape(json_encode($liveLabels)); ?>"><?php echo Text::_($s['running'] !== null ? 'COM_COLORPACK_SHIELD_SCAN_CONTINUE' : 'COM_COLORPACK_SHIELD_SCAN_START'); ?></button>
                 </div>
-                <div class="cps-progress mt-2" id="cps-scan-bar" hidden><i style="width:100%;opacity:.5"></i></div>
+                <div id="cps-scan-live" hidden></div>
             <?php else : ?>
                 <div class="alert alert-info"><?php echo Text::_('COM_COLORPACK_SHIELD_VIEW_ONLY'); ?></div>
             <?php endif; ?>
@@ -160,7 +177,7 @@ $flUrl = static fn (array $extra): string => Route::_('index.php?' . http_build_
                                         <?php if ($this->canChange) : ?><td><input type="checkbox" class="cps-pick" value="<?php echo $this->escape($f['path']); ?>" aria-label="<?php echo $this->escape($f['path']); ?>"></td><?php endif; ?>
                                         <td><span class="badge <?php echo $sev[$f['sev']] ?? ''; ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_SEV_' . strtoupper($f['sev'])); ?></span></td>
                                         <td><code><?php echo $this->escape($f['path']); ?></code><div class="small text-muted"><?php echo (int) $f['size']; ?> B</div></td>
-                                        <td><?php foreach ($f['rules'] as $rule) : ?><div class="small"><?php echo Text::_('COM_COLORPACK_SHIELD_SCANRULE_' . strtoupper(preg_replace('/[^a-z_]/', '', (string) $rule))); ?></div><?php endforeach; ?></td>
+                                        <td><?php foreach ($f['rules'] as $rule) : ?><div class="small"><?php echo Text::_('COM_COLORPACK_SHIELD_SCANRULE_' . strtoupper(preg_replace('/[^a-z0-9_]/', '', (string) $rule))); ?></div><?php endforeach; ?></td>
                                         <td class="font-monospace"><?php echo $day((int) $f['mtime']); ?></td>
                                         <td>
                                             <?php if ($this->canChange) : ?>
@@ -231,7 +248,7 @@ $flUrl = static fn (array $extra): string => Route::_('index.php?' . http_build_
         <?php
         $ruleText = [];
 
-        foreach (['eval_decode','exec_request','include_request','preg_replace_e','webshell_name','callback_request','write_request','create_function','eval_variable','long_base64','hex_blob','chr_chain','extract_request','callback_decode','unsafe_ini_tamper','ld_preload','exploit_site_ref','htaccess_php_handler','htaccess_prepend','php_in_image','php_in_uploads','php_in_tmp','double_extension','hidden_php','shell_name','foreign_cms_file','world_writable'] as $rid) {
+        foreach (['eval_decode','exec_request','include_request','preg_replace_e','webshell_name','callback_request','write_request','create_function','eval_variable','long_base64','hex_blob','chr_chain','extract_request','callback_decode','unsafe_ini_tamper','ld_preload','exploit_site_ref','htaccess_php_handler','htaccess_prepend','php_in_image','php_in_uploads','php_in_tmp','double_extension','hidden_php','shell_name','foreign_cms_file','world_writable','stream_wrapper_include','split_url_or_tag','hex_encoded_url','search_cloaker','cookie_password_gate','encoded_url_literal','htaccess_shell_allowlist'] as $rid) {
             $ruleText[$rid] = Text::_('COM_COLORPACK_SHIELD_SCANRULE_' . strtoupper($rid));
         }
 

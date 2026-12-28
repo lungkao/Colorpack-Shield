@@ -7,6 +7,8 @@
 
 namespace Colorpack\Plugin\System\ColorpackShield\Export;
 
+use Colorpack\Plugin\System\ColorpackShield\Waf\Rules\PathRules;
+
 \defined('_JEXEC') || \defined('COLORPACK_SHIELD_TEST') || die;
 
 /**
@@ -31,10 +33,11 @@ final class HtaccessBlock
 {
     public const BEGIN = '# BEGIN Colorpack Shield (do not edit between these lines: the plugin replaces them)';
     public const END   = '# END Colorpack Shield';
+    private const WP_OFF = '# WordPress bot block: off';
 
     /**
      * @param  string[]  $allow         legitimate direct PHP requests ("/exact/file.php" or "/folder/")
-     * @param  array{headers?:bool,hsts?:bool,samesite?:bool,code_dirs?:bool}  $options
+     * @param  array{headers?:bool,hsts?:bool,samesite?:bool,code_dirs?:bool,wp_bots?:bool}  $options
      *
      * @throws \InvalidArgumentException  when an $allow entry is not a plain path
      */
@@ -51,6 +54,17 @@ final class HtaccessBlock
 
         foreach ($lines as $l) {
             $out[] = $l;
+        }
+
+        if ($options['wp_bots'] ?? false) {
+            $out[] = '';
+            $out[] = '<IfModule mod_rewrite.c>';
+            $out[] = 'RewriteEngine On';
+            array_push($out, ...explode("\n", rtrim(WpBotPolicy::apache())));
+            $out[] = '</IfModule>';
+        } else {
+            // Remembered, so that a later update of the block does not tick it again (see read()).
+            $out[] = self::WP_OFF;
         }
 
         if ($headers) {
@@ -80,6 +94,40 @@ final class HtaccessBlock
         $out[] = self::END;
 
         return implode("\n", $out) . "\n";
+    }
+
+    /**
+     * The choices behind the block now in the file, so that updating it starts from them instead of
+     * silently dropping protections or exceptions. A block older than the WordPress rule offers that rule.
+     *
+     * @return array{headers:bool,hsts:bool,samesite:bool,code_dirs:bool,wp_bots:bool,allow:string[]}|null  null without a block
+     */
+    public static function read(string $file): ?array
+    {
+        if (preg_match('/' . preg_quote(self::BEGIN, '/') . '(.*?)' . preg_quote(self::END, '/') . '/s', $file, $m) !== 1) {
+            return null;
+        }
+
+        $block = str_replace("\r", '', $m[1]);
+        preg_match_all('~^RewriteCond %\{REQUEST_URI\} !\^(\S+?)\$? \[NC\]$~m', $block, $found);
+        $allow = [];
+
+        foreach ($found[1] as $regex) {
+            $path = str_replace('\.', '.', $regex);
+
+            if ($path !== '/.well-known/' && !\in_array(ltrim($path, '/'), PathRules::ENTRY_POINT_FILES, true)) {
+                $allow[] = $path;
+            }
+        }
+
+        return [
+            'headers'   => str_contains($block, 'X-Content-Type-Options'),
+            'hsts'      => str_contains($block, 'Strict-Transport-Security'),
+            'samesite'  => str_contains($block, 'SameSite=Lax'),
+            'code_dirs' => str_contains($block, 'RewriteRule ^(?:' . PathRules::CODE_DIRS . ')/'),
+            'wp_bots'   => !str_contains($block, self::WP_OFF),
+            'allow'     => $allow,
+        ];
     }
 
     /** True when the file already holds our block. */

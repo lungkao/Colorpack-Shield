@@ -328,6 +328,11 @@ if ($up) {
     $phase('nginx with code folders + exception', NginxPathPolicy::render(['/components/com_pay/notify.php'], true), ['/components/com_x/other.php', '/plugins/system/x/x.php', '/components/com_x/other.php/extra', '/COMPONENTS/COM_X/OTHER.PHP'], ['/components/com_pay/notify.php']);
     $phase('nginx with code folders + prefix exception', NginxPathPolicy::render(['/components/com_pay/'], true), ['/components/com_x/other.php', '/plugins/system/x/x.php'], ['/components/com_pay/notify.php']);
 
+    require_once __DIR__ . '/../plugins/system/colorpack_shield/src/Export/WpBotPolicy.php';
+    $reload(\Colorpack\Plugin\System\ColorpackShield\Export\WpBotPolicy::nginx());
+    ipCheck('nginx wp block: probes get 403, static-looking ones too', $http('/wp-login.php')[0] === 403 && $http('/x/wp-includes/js/json2.js')[0] === 403 && $http('/XMLRPC.php')[0] === 403);
+    ipCheck('nginx wp block: the front page still answers', $http('/')[0] === 200);
+
     // 3. Both layers together, as deployed.
     file_put_contents($www . '/.htaccess', ApachePathPolicy::render(['/components/com_pay/notify.php'], true) . "\n" . $joomlaRules);
     $phase('both layers', NginxPathPolicy::render(['/components/com_pay/notify.php'], true), ['/components/com_x/other.php', '/plugins/system/x/x.php'], ['/components/com_pay/notify.php']);

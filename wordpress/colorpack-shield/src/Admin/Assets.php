@@ -35,6 +35,14 @@ final class Assets
         );
 
         wp_enqueue_script(
+            'colorpack-shield-scan-live',
+            COLORPACK_SHIELD_WP_URL . 'assets/js/scan-live.js',
+            [],
+            COLORPACK_SHIELD_WP_VERSION,
+            true
+        );
+
+        wp_enqueue_script(
             'colorpack-shield-cps',
             COLORPACK_SHIELD_WP_URL . 'assets/js/cps.js',
             [],

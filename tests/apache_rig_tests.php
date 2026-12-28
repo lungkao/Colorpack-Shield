@@ -254,6 +254,20 @@ if ($up) {
     // 4. An exception given as a folder prefix.
     $phase('with code folders + prefix exception', ApachePathPolicy::render(['/components/com_pay/'], true), ['/components/com_x/other.php', '/plugins/system/x/x.php'], ['/components/com_pay/notify.php']);
 
+    // WordPress bot block: at the site root and for a Joomla that itself lives in a sub-folder.
+    require_once __DIR__ . '/../plugins/system/colorpack_shield/src/Export/HtaccessBlock.php';
+    require_once __DIR__ . '/../plugins/system/colorpack_shield/src/Export/WpBotPolicy.php';
+    $put('sub/index.php', '<?php echo "SUB-INDEX";');
+    $wpBlock = \Colorpack\Plugin\System\ColorpackShield\Export\HtaccessBlock::render([], ['wp_bots' => true]);
+
+    foreach (['' => $www, '/sub' => $www . '/sub'] as $base => $dir) {
+        file_put_contents($dir . '/.htaccess', $wpBlock . "\n" . $joomlaRules);
+        clearstatcache();
+        ipCheck("wp block {$base}/: probes get 403, static-looking ones too", $http("$base/wp-login.php")[0] === 403 && $http("$base/x/wp-includes/js/json2.js")[0] === 403 && $http("$base/xmlrpc.php")[0] === 403);
+    }
+
+    ipCheck('wp block: the Joomla front page still works', $http('/')[0] === 200);
+
     // 5. The generated block is accepted by Apache's own syntax check, and a stray directive cannot be smuggled in.
     ipCheck('Apache accepts the generated block syntactically (httpd -t with the rules loaded)', (function () use ($httpd, $rig) {
         exec(escapeshellarg($httpd) . ' -t -f ' . escapeshellarg($rig . '/httpd.conf') . ' 2>&1', $o, $c);

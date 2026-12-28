@@ -42,6 +42,7 @@ final class FileScanner
     {
         return [
             'v' => 1, 'started' => $now, 'queue' => [['', 0]], 'findings' => [], 'more' => 0, 'files' => [], 'tracked' => true,
+            'tops' => [], 'current' => '',
             'seen' => 0, 'php' => 0, 'ignored' => 0, 'links' => 0, 'unreadable' => 0, 'done' => false,
         ];
     }
@@ -96,6 +97,10 @@ final class FileScanner
                 if (is_dir($full)) {
                     if (!\in_array($names[$i], self::SKIP_DIRS, true) && $rel !== 'cache/colorpack_shield') {
                         $state['queue'][] = [$rel, 0];
+
+                        if ($dir === '') {
+                            $state['tops'][] = $rel;
+                        }
                     }
 
                     continue;
@@ -119,6 +124,7 @@ final class FileScanner
     private static function file(array &$state, string $full, string $rel, array $ignore): void
     {
         $state['seen']++;
+        $state['current'] = self::clean($rel);
         $size  = (int) @filesize($full);
         $perms = (int) @fileperms($full);
         $lower = strtolower($rel);
@@ -363,7 +369,7 @@ final class FileScanner
     }
 
     /** A path comes from the disk, and a hostile file name must not break a line, a table or a log. */
-    private static function clean(string $path): string
+    public static function clean(string $path): string
     {
         $path = preg_replace('/[\x00-\x1f\x7f]/', '?', $path) ?? '';
 

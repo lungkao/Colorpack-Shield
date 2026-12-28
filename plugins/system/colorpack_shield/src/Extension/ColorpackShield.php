@@ -27,6 +27,7 @@ use Colorpack\Plugin\System\ColorpackShield\Diagnostics\ProbeToken;
 use Colorpack\Plugin\System\ColorpackShield\Diagnostics\ProxyProbe;
 use Colorpack\Plugin\System\ColorpackShield\Geo\CidrMatcher;
 use Colorpack\Plugin\System\ColorpackShield\Net\IpAllowList;
+use Colorpack\Plugin\System\ColorpackShield\Pack\PackStore;
 use Colorpack\Plugin\System\ColorpackShield\Net\TrustPolicy;
 use Colorpack\Plugin\System\ColorpackShield\Safety\KillSwitch;
 use Colorpack\Plugin\System\ColorpackShield\Safety\KillSwitchAlert;
@@ -47,6 +48,7 @@ use Colorpack\Plugin\System\ColorpackShield\Waf\RequestData;
 use Colorpack\Plugin\System\ColorpackShield\Waf\RequestMeta;
 use Colorpack\Plugin\System\ColorpackShield\Waf\Shield\AbstractRegexShield;
 use Colorpack\Plugin\System\ColorpackShield\Waf\Shield\HeaderShield;
+use Colorpack\Plugin\System\ColorpackShield\Waf\Shield\PackShield;
 use Colorpack\Plugin\System\ColorpackShield\Waf\Rules\PathRules;
 use Colorpack\Plugin\System\ColorpackShield\Waf\Shield\PathShield;
 use Colorpack\Plugin\System\ColorpackShield\Waf\Shield\LfiShield;
@@ -81,6 +83,9 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
     protected $autoloadLanguage = true;
 
     private ?WafEngine $engine = null;
+
+    /** The Joomla client of the request being guarded; the rule pack's rules apply per client. */
+    private string $packClient = 'site';
 
     /** How far this request's sender is trusted on form fields; worked out once (see trustLevel()). */
     private ?int $trust = null;
@@ -478,7 +483,8 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
 
         $data = new RequestData($sources);
 
-        $found         = $this->getEngine()->inspectAll($client, $data);
+        $this->packClient = $client;
+        $found            = $this->getEngine()->inspectAll($client, $data);
         $this->handled = true;
 
         // Detect-only findings are written to the log; the request goes on.
@@ -1364,9 +1370,43 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
 
         $option     = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($_GET['option'] ?? $_POST['option'] ?? ''))) ?? '';
         $path       = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+
+        // The signed rule pack: extra rules that arrive between releases (see PackStore). A bad or missing pack changes nothing.
+        if ((int) $this->params->get('rule_pack', 1)) {
+            $store   = $this->packStore();
+            $payload = $store->payload();
+
+            if ($payload !== null && $payload['rules'] !== []) {
+                $pack = new PackShield($payload['rules'], $this->packClient, $path, $this->isSignedInEditor(), static function (string $id, bool $editor) use ($store): void {
+                    $store->bump($id, $editor);
+                });
+
+                $shields[]        = $pack;
+                $scopes['pack']   = [$this->packClient];
+            }
+        }
+
         $exceptions = ExceptionRules::forRequest(ExceptionRules::parse((string) $this->params->get('waf_exceptions', '')), $path, $option);
 
         return $this->engine = new WafEngine($shields, $scopes, $exceptions);
+    }
+
+    private function packStore(): PackStore
+    {
+        // COLORPACK_SHIELD_TEST_PACK_KEYS exists only in the test suite, so a test can sign a pack with its own key.
+        return new PackStore(JPATH_ROOT . '/cache/colorpack_shield/rulepack', \defined('COLORPACK_SHIELD_TEST_PACK_KEYS') ? COLORPACK_SHIELD_TEST_PACK_KEYS : PackStore::KEYS);
+    }
+
+    /** A signed-in user who may manage the site: a rule that hits such a person is a mistake, whatever the "trusted editors" setting says. */
+    private function isSignedInEditor(): bool
+    {
+        try {
+            $user = $this->getApplication()?->getIdentity();
+
+            return $user !== null && (int) ($user->id ?? 0) > 0 && empty($user->guest) && $user->authorise('core.manage');
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**

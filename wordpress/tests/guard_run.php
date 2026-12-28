@@ -28,6 +28,16 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+// Test seams for the rule pack: a key the plugin should trust, and a signed-in user.
+if (!empty($in['pack_keys'])) {
+    define('COLORPACK_SHIELD_WP_TEST_PACK_KEYS', $in['pack_keys']);
+}
+
+if (!empty($in['user'])) {
+    function wp_get_current_user(): object { return (object) ['ID' => 7]; }
+    function user_can($user, string $cap): bool { return $cap === 'edit_others_posts'; }
+}
+
 $GLOBALS['cps_options'] = ['colorpack_shield_settings' => $in['settings'] ?? []];
 $GLOBALS['cps_dir']     = $in['dir'] ?? sys_get_temp_dir();
 $GLOBALS['cps_filters'] = $in['filters'] ?? [];

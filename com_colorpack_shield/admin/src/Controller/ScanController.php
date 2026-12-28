@@ -43,6 +43,9 @@ class ScanController extends BaseController
             return;
         }
 
+        // Nothing below needs the session; holding it would make this person's other admin pages wait for the step.
+        $this->app->getSession()->close();
+
         $out = $work();
         $this->app->sendHeaders();
         echo json_encode($out);

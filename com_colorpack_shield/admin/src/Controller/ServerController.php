@@ -8,6 +8,7 @@
 namespace Colorpack\Component\ColorpackShield\Administrator\Controller;
 
 use Colorpack\Component\ColorpackShield\Administrator\Model\ServerModel;
+use Colorpack\Component\ColorpackShield\Administrator\Service\Locale;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 
@@ -32,7 +33,7 @@ class ServerController extends BaseController
             return;
         }
 
-        $name = $target === 'nginx' ? 'colorpack-shield-nginx.conf' : 'colorpack-shield-htaccess.txt';
+        $name = ['nginx' => 'colorpack-shield-nginx.conf', 'nginx-wpbots' => 'colorpack-shield-nginx-wpbots.conf'][$target] ?? 'colorpack-shield-htaccess.txt';
         $this->app->setHeader('Content-Type', 'text/plain; charset=utf-8', true);
         $this->app->setHeader('Content-Disposition', 'attachment; filename="' . $name . '"', true);
         $this->app->setHeader('X-Content-Type-Options', 'nosniff', true);
@@ -55,6 +56,7 @@ class ServerController extends BaseController
         /** @var ServerModel $model */
         $model  = $this->getModel('Server', 'Administrator', ['ignore_request' => true]);
         $result = $model->verify();
+        Locale::apply();
         $type   = ['refused' => 'message', 'open' => 'error', 'unknown' => 'notice'][$result['result']] ?? 'notice';
         $this->app->enqueueMessage(Text::_('COM_COLORPACK_SHIELD_VERIFY_' . strtoupper($result['result'])), $type);
     }
@@ -93,7 +95,9 @@ class ServerController extends BaseController
             return;
         }
 
-        $type = ['applied' => 'message', 'reverted' => 'error', 'cannot_verify' => 'warning'][$r['result']] ?? 'error';
+        Locale::apply();
+
+        $type = ['applied' => 'message', 'reverted' => 'error', 'no_answer' => 'warning', 'cannot_verify' => 'warning'][$r['result']] ?? 'error';
         $key  = 'COM_COLORPACK_SHIELD_HTA_' . strtoupper($r['result']) . ($r['result'] === 'applied' && $remove ? '_REMOVED' : '');
 
         // Kept, but the host ignores .htaccess: say so instead of claiming protection.

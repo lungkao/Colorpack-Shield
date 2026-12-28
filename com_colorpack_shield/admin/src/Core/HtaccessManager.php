@@ -61,7 +61,7 @@ final class HtaccessManager
 
     /**
      * @return array{result:string,before:array<string,int>,after:array<string,int>}
-     *         result: applied | reverted | no_file | not_writable | cannot_verify | write_failed
+     *         result: applied | reverted | no_answer | no_file | not_writable | cannot_verify | write_failed
      */
     public function apply(string $block): array
     {
@@ -102,6 +102,13 @@ final class HtaccessManager
             return ['result' => 'applied', 'before' => [], 'after' => []];
         }
 
+        // Slow sites make this take a while: a proxy or browser that gives up must not leave a changed file unchecked.
+        ignore_user_abort(true);
+
+        if (\function_exists('set_time_limit')) {
+            @set_time_limit(240);
+        }
+
         $before = $this->ask();
 
         // Nothing can be checked (no answer for the front page): do not touch the file.
@@ -118,7 +125,8 @@ final class HtaccessManager
         if ($after !== $before) {
             $this->write($f, $orig);
 
-            return ['result' => 'reverted', 'before' => $before, 'after' => $after];
+            // No answer is usually a slow site, not a host that refuses the rules: say which.
+            return ['result' => \in_array(0, $after, true) ? 'no_answer' : 'reverted', 'before' => $before, 'after' => $after];
         }
 
         return ['result' => 'applied', 'before' => $before, 'after' => $after];

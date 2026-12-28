@@ -56,6 +56,16 @@ $s = $this->server;
                 </section>
             <?php endforeach; ?>
 
+            <section class="card card-body" aria-labelledby="cps-srv-wpbots">
+                <h2 class="h5" id="cps-srv-wpbots"><?php echo Text::_('COM_COLORPACK_SHIELD_SRV_WPBOTS'); ?></h2>
+                <p><?php echo Text::_('COM_COLORPACK_SHIELD_SRV_WPBOTS_HOW'); ?></p>
+                <pre class="cps-log" id="cps-text-wpbots" tabindex="0"><?php echo $this->escape($s['wpbots']); ?></pre>
+                <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+                    <button type="button" class="btn btn-secondary" data-cps-copy="cps-text-wpbots" data-done="<?php echo $this->escape(Text::_('COM_COLORPACK_SHIELD_SRV_COPIED')); ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_SRV_COPY'); ?></button>
+                    <a class="btn btn-secondary" href="<?php echo Route::_('index.php?option=com_colorpack_shield&task=server.download&target=nginx-wpbots'); ?>"><?php echo Text::_('COM_COLORPACK_SHIELD_SRV_DOWNLOAD'); ?></a>
+                </div>
+            </section>
+
             <section class="card card-body" aria-labelledby="cps-srv-hta">
                 <h2 class="h5" id="cps-srv-hta"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_TITLE'); ?></h2>
                 <p><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_TEXT'); ?></p>
@@ -72,11 +82,13 @@ $s = $this->server;
                     <span class="badge <?php echo $h['hasBlock'] ? 'bg-success' : ''; ?>"><?php echo Text::_($h['hasBlock'] ? 'COM_COLORPACK_SHIELD_HTA_ON' : 'COM_COLORPACK_SHIELD_HTA_OFF'); ?></span>
                     <form action="<?php echo Route::_('index.php?option=com_colorpack_shield&task=server.htaccess'); ?>" method="post" class="d-flex flex-column gap-3">
                         <input type="hidden" name="allow" value="<?php echo $this->escape($s['allowText']); ?>">
-                        <div class="form-check"><input class="form-check-input" type="checkbox" id="cps-srv-chk-2" name="headers" value="1" checked><label class="form-check-label" for="cps-srv-chk-2"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_HEADERS'); ?></label></div>
-                        <div class="form-check"><input class="form-check-input" type="checkbox" id="cps-srv-chk-3" name="hsts" value="1"><label class="form-check-label" for="cps-srv-chk-3"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_HSTS'); ?></label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="cps-srv-chk-2" name="headers" value="1"<?php echo ($s['saved']['headers'] ?? true) ? ' checked' : ''; ?>><label class="form-check-label" for="cps-srv-chk-2"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_HEADERS'); ?></label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="cps-srv-chk-3" name="hsts" value="1"<?php echo ($s['saved']['hsts'] ?? false) ? ' checked' : ''; ?>><label class="form-check-label" for="cps-srv-chk-3"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_HSTS'); ?></label></div>
                         <span class="form-text"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_HSTS_HELP'); ?></span>
-                        <div class="form-check"><input class="form-check-input" type="checkbox" id="cps-srv-chk-4" name="samesite" value="1"><label class="form-check-label" for="cps-srv-chk-4"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_SAMESITE'); ?></label></div>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="cps-srv-chk-4" name="samesite" value="1"<?php echo ($s['saved']['samesite'] ?? false) ? ' checked' : ''; ?>><label class="form-check-label" for="cps-srv-chk-4"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_SAMESITE'); ?></label></div>
                         <span class="form-text"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_SAMESITE_HELP'); ?></span>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" id="cps-srv-chk-6" name="wpbots" value="1"<?php echo ($s['saved']['wp_bots'] ?? true) ? ' checked' : ''; ?>><label class="form-check-label" for="cps-srv-chk-6"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_WPBOTS'); ?></label></div>
+                        <span class="form-text"><?php echo Text::_('COM_COLORPACK_SHIELD_HTA_WPBOTS_HELP'); ?></span>
                         <div class="form-check"><input class="form-check-input" type="checkbox" id="cps-srv-chk-5" name="codedirs" value="1"<?php echo $s['codedirs'] ? ' checked' : ''; ?>><label class="form-check-label" for="cps-srv-chk-5"><?php echo Text::_('COM_COLORPACK_SHIELD_SRV_CODEDIRS'); ?></label></div>
                         <div class="d-flex flex-wrap gap-2 align-items-center mt-3"><button type="submit" class="btn btn-primary"><?php echo Text::_($h['hasBlock'] ? 'COM_COLORPACK_SHIELD_HTA_UPDATE' : 'COM_COLORPACK_SHIELD_HTA_APPLY'); ?></button><?php echo HTMLHelper::_('form.token'); ?></div>
                     </form>

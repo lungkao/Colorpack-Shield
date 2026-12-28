@@ -79,7 +79,7 @@ final class LogFilter
                 continue;
             }
 
-            if (!$wantGate && self::isDoorDenial($e)) {
+            if (! $wantGate && self::isDoorDenial($e)) {
                 continue;
             }
 

@@ -57,6 +57,17 @@ final class SignatureRules
         'charmap_index_obfuscation'=> [self::HIGH, '/(?:\$\w+\[\w+\]\[\d+\]\s*\.\s*){6,}/'],
         'split_base64_decode'      => [self::HIGH, '/[\'"]base[\'"]\s*\.\s*\(?[\d\s*\/+]+\)?\s*\.\s*[\'"]_de[\'"]|[\'"]ba[\'"]?\s*\.\s*[\'"]se64_d|[\'"]base64_de[\'"]\s*\.\s*[\'"]code[\'"]/i'],
         'upload_probe'             => [self::LOW, '/echo\s+["\']jm["\']\s*\.\s*["\']te["\']/i'],
+        // From a second real incident (2026-12-27): a search-engine cloaker injected above a CMS's
+        // front controller, a web shell, and a loader that runs a file from inside a zip. None of the
+        // rules above matched any of them.
+        'stream_wrapper_include'   => [self::HIGH, '~\b(?:include|require)(?:_once)?\b\s*\(?\s*[\'"](?:zip://|data:|php://input)~i'],
+        'split_url_or_tag'         => [self::HIGH, '~[\'"](?:h|ht|htt)[\'"]\s*\.\s*[\'"](?:ttps?|tps?|ps?)(?::|[\'"])|[\'"]\?p[\'"]\s*\.\s*[\'"]hp[\'"]~i'],
+        'hex_encoded_url'          => [self::HIGH, '/[\'"]68:74:74:70(?::[0-9a-f]{2}){4,}/i'],
+        // All four together: knows Googlebot, reads the referer, sends visitors elsewhere or buffers
+        // the page, and fetches with TLS checking switched off. Any one of them alone is ordinary.
+        'search_cloaker'           => [self::HIGH, '~\A(?=[\s\S]*?googlebot)(?=[\s\S]*?HTTP_REFERER)(?=[\s\S]*?(?:ob_start\s*\(|header\s*\(\s*[\'"]Location))(?=[\s\S]*?(?:verify_peer[\'"]\s*=>\s*false|CURLOPT_SSL_VERIFYPEER\s*,\s*(?:false|0)))~i'],
+        'cookie_password_gate'     => [self::MEDIUM, '/\bmd5\s*\(\s*\$_(?:COOKIE|POST|REQUEST)\s*\[[^\]]{1,40}\]\s*\)\s*={2,3}\s*(?:\$|[\'"][0-9a-f]{32})/i'],
+        'encoded_url_literal'               => [self::MEDIUM, '/\bbase64_decode\s*\(\s*[\'"]aHR0c[A-Za-z0-9+\/]{8,}/'],
     ];
 
     /** For .htaccess files found in folders where nothing should run. */
@@ -73,6 +84,8 @@ final class SignatureRules
         // no legitimate Joomla site or extension does this.
         'seo_cloaking_bot_redirect' => [self::HIGH, '~RewriteCond\s+%\{HTTP_(?:USER_AGENT|REFERER)\}\s+\(?[^\n]*(?:google|bing|yahoo)[\s\S]{0,2500}RewriteRule\s+\S+\s+/?(?!index\.php)[\w/.-]+\.php~is'],
         'googlebot_ip_condition'    => [self::MEDIUM, '~RewriteCond\s+%\{REMOTE_ADDR\}[^\n]*66\\\\\.249~i'],
+        // Same incident: every PHP file is refused except a list of names the attacker keeps.
+        'htaccess_shell_allowlist' => [self::HIGH, '~<FilesMatch[^>\n]*php[^>\n]*>[\s\S]{0,200}?Deny from all[\s\S]{0,600}?<FilesMatch\s+["\']\^\((?:[\w-]+(?:\\\\?\.)php\|){2}~i'],
     ];
 
     /**
@@ -89,8 +102,16 @@ final class SignatureRules
      * tag - every real sample (plain "<?php", the short-tag "<? $a=...", and a backdoor appended
      * after 20KB of image data) still matches; no genuine planted backdoor needs anything looser
      * than this to run.
+     * A short tag with no space after it must be followed by something specific: in megabytes of
+     * picture data "<?" plus one letter turns up by chance.
      */
-    public const PHP_IN_IMAGE = '/<\?(?!xml\b)(?:php\b)?\s*(?:\$[a-zA-Z_][a-zA-Z0-9_]*|[a-zA-Z_][a-zA-Z0-9_]*\s*\()/i';
+    public const PHP_IN_IMAGE = '/<\?(?:'
+        . 'php(?![a-z0-9_])'                                                      // the long tag is specific enough by itself
+        . '|=\s*@?(?:\$[a-z_]\w*|[a-z_]\w*\s*\()'                                 // <?=$x  <?= f(
+        . '|\s+@?(?:\$[a-z_]\w*\s*[=(\[;]|[a-z_]\w+\s*\()'                        // <? $x=  <? if (
+        . '|@?(?:eval|assert|system|exec|shell_exec|passthru|popen|include|require|base64_decode|gzinflate|str_rot13|echo|print)\b'
+        . '|@?\$(?:_(?:get|post|request|cookie|server)\b|[a-z_]\w*\s*=)'           // <?$_GET  <?$a=
+        . ')/i';
 
     /**
      * @param  array<string,array{0:string,1:string}>  $rules

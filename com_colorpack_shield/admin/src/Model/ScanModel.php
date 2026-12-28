@@ -20,8 +20,10 @@ use Colorpack\Plugin\System\ColorpackShield\Scanner\FileScanner;
 use Colorpack\Plugin\System\ColorpackShield\Scanner\LineMarker;
 use Colorpack\Plugin\System\ColorpackShield\Scanner\PhpSyntax;
 use Colorpack\Plugin\System\ColorpackShield\Scanner\Quarantine;
+use Colorpack\Plugin\System\ColorpackShield\Scanner\ScanProgress;
 use Colorpack\Plugin\System\ColorpackShield\Scanner\ScanStore;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 
@@ -42,13 +44,13 @@ class ScanModel extends BaseDatabaseModel
     }
 
     /**
-     * Seconds one step may work: well inside the host's PHP time limit, never more than 6.
+     * Seconds one step may work: well inside the host's PHP time limit, never more than 1.5 (the screen updates once per step).
      */
     public function budget(): float
     {
         $max = (int) ini_get('max_execution_time');
 
-        return $max > 0 ? max(1.0, min(6.0, $max * 0.35)) : 6.0;
+        return $max > 0 ? max(1.0, min(1.5, $max * 0.35)) : 1.5;
     }
 
     /**
@@ -106,7 +108,7 @@ class ScanModel extends BaseDatabaseModel
     /**
      * One step. Returns progress; on the last step the result (and the file list for a baseline) is saved.
      *
-     * @return array{ok:bool,busy?:bool,done?:bool,seen?:int,php?:int,findings?:int,high?:int}
+     * @return array<string,mixed>  ok, busy, or the ScanProgress record (each newest finding with `why`)
      */
     public function step(): array
     {
@@ -134,6 +136,14 @@ class ScanModel extends BaseDatabaseModel
             $ignore = $s->read('ignore');
             $state  = FileScanner::step($state, JPATH_ROOT, microtime(true) + $this->budget(), \is_array($ignore) ? array_map('strval', $ignore) : []);
 
+            $progress = ScanProgress::of($state, (int) (($s->read('result') ?? [])['seen'] ?? 0));
+
+            foreach ($progress['latest'] as &$f) {
+                $f['why'] = array_map(static fn (string $r): string => Text::_('COM_COLORPACK_SHIELD_SCANRULE_' . strtoupper(preg_replace('/[^a-z0-9_]/', '', $r))), $f['rules']);
+            }
+
+            unset($f);
+
             if ($state['done']) {
                 $now  = time();
                 $base = $s->read('baseline');
@@ -144,9 +154,7 @@ class ScanModel extends BaseDatabaseModel
                 return ['ok' => false];
             }
 
-            $high = \count(array_filter($state['findings'], static fn (array $f): bool => $f['sev'] === 'high'));
-
-            return ['ok' => true, 'done' => (bool) $state['done'], 'seen' => (int) $state['seen'], 'php' => (int) $state['php'], 'findings' => \count($state['findings']), 'high' => $high];
+            return ['ok' => true] + $progress;
         } finally {
             flock($lock, LOCK_UN);
             fclose($lock);

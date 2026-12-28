@@ -75,6 +75,7 @@ $scanner = __DIR__ . '/../colorpack-shield/src/Scanner';
 require $scanner . '/SignatureRules.php';
 require $scanner . '/LocationRules.php';
 require $scanner . '/FileScanner.php';
+require $scanner . '/ScanProgress.php';
 require $scanner . '/ScanStore.php';
 require $scanner . '/FileGuard.php';
 require $scanner . '/Quarantine.php';
@@ -126,6 +127,7 @@ require __DIR__ . '/security_headers_tests.php';
 require __DIR__ . '/injection_shields_tests.php';
 require __DIR__ . '/update_tests.php';
 require __DIR__ . '/upload_scanner_tests.php';
+require __DIR__ . '/pack_tests.php';
 
 echo "\n$pass passed, $fail failed.\n";
 exit($fail === 0 ? 0 : 1);

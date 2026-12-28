@@ -84,7 +84,7 @@ final class LocationRules
             $out[] = 'hidden_php';
         }
 
-        if (preg_match('/^(?:shell|cmd|c99|r57|wso|alfa|bypass|uploader|webshell|b374k|indoxploit|mini|priv8|marijuana|sym|symlink)\d*\.(?:' . self::PHP_EXT . ')$/', $base) === 1) {
+        if (preg_match('/^(?:shell|cmd|c99|r57|wso|alfa|bypass|uploader|webshell|b374k|indoxploit|mini|priv8|lock360|marijuana|sym|symlink)\d*\.(?:' . self::PHP_EXT . ')$/', $base) === 1) {
             $out[] = 'shell_name';
         }
 

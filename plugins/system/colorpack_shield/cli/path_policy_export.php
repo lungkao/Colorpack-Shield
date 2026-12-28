@@ -4,7 +4,7 @@
  * standard output. It never writes to the server: you review it, try it on a
  * staging copy and paste it yourself.
  *
- *   php path_policy_export.php [--target=apache|litespeed|nginx] [--allow-file=FILE]
+ *   php path_policy_export.php [--target=apache|litespeed|nginx|nginx-wpbots] [--allow-file=FILE]
  *                              [--allow=/path]... [--with-code-dirs]
  *
  *   --allow-file   file with one legitimate direct request per line ("/folder/file.php"
@@ -12,6 +12,8 @@
  *                  php_endpoints_scan.php --allow-list is a good start
  *   --with-code-dirs   also refuse direct PHP requests in code folders (class D).
  *                  Off by default: enable it per site after the inventory.
+ *
+ * nginx-wpbots: only the WordPress bot block (the --allow options do not apply to it).
  *
  * apache / litespeed: an .htaccess block (tested on Apache 2.4; LiteSpeed untested).
  * nginx: a block for the domain's server { } (tested on nginx 1.29 in front of Apache).
@@ -34,21 +36,23 @@ $src = \dirname(__DIR__) . '/src';
 require_once $src . '/Waf/Rules/PathRules.php';
 require_once $src . '/Export/ApachePathPolicy.php';
 require_once $src . '/Export/NginxPathPolicy.php';
+require_once $src . '/Export/WpBotPolicy.php';
 
 use Colorpack\Plugin\System\ColorpackShield\Export\ApachePathPolicy;
 use Colorpack\Plugin\System\ColorpackShield\Export\NginxPathPolicy;
+use Colorpack\Plugin\System\ColorpackShield\Export\WpBotPolicy;
 
 $opt = getopt('', ['target:', 'allow-file:', 'allow:', 'with-code-dirs', 'help']);
 
 if (isset($opt['help'])) {
-    fwrite(STDOUT, "Usage: php path_policy_export.php [--target=apache|litespeed|nginx] [--allow-file=FILE] [--allow=/path]... [--with-code-dirs]\n");
+    fwrite(STDOUT, "Usage: php path_policy_export.php [--target=apache|litespeed|nginx|nginx-wpbots] [--allow-file=FILE] [--allow=/path]... [--with-code-dirs]\n");
     exit(0);
 }
 
 $target = (string) ($opt['target'] ?? 'apache');
 
-if (!\in_array($target, ['apache', 'litespeed', 'nginx'], true)) {
-    fwrite(STDERR, "ERROR: --target must be apache, litespeed or nginx\n");
+if (!\in_array($target, ['apache', 'litespeed', 'nginx', 'nginx-wpbots'], true)) {
+    fwrite(STDERR, "ERROR: --target must be apache, litespeed, nginx or nginx-wpbots\n");
     exit(1);
 }
 
@@ -73,9 +77,11 @@ if (isset($opt['allow-file'])) {
 }
 
 try {
-    $text = $target === 'nginx'
-        ? NginxPathPolicy::render($allow, isset($opt['with-code-dirs']))
-        : ApachePathPolicy::render($allow, isset($opt['with-code-dirs']));
+    $text = match ($target) {
+        'nginx-wpbots' => WpBotPolicy::nginx(),
+        'nginx'        => NginxPathPolicy::render($allow, isset($opt['with-code-dirs'])),
+        default        => ApachePathPolicy::render($allow, isset($opt['with-code-dirs'])),
+    };
 } catch (InvalidArgumentException $e) {
     fwrite(STDERR, 'ERROR: ' . $e->getMessage() . "\n");
     exit(1);

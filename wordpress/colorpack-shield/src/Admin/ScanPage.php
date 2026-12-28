@@ -15,6 +15,7 @@ use Colorpack\WP\ColorpackShield\Scanner\LineMarker;
 use Colorpack\WP\ColorpackShield\Scanner\LocationRules;
 use Colorpack\WP\ColorpackShield\Scanner\PhpSyntax;
 use Colorpack\WP\ColorpackShield\Scanner\Quarantine;
+use Colorpack\WP\ColorpackShield\Scanner\ScanProgress;
 use Colorpack\WP\ColorpackShield\Scanner\ScanStore;
 
 \defined('ABSPATH') || die;
@@ -67,11 +68,11 @@ final class ScanPage
                     <h2 class="cps-h3"><?php esc_html_e('File Scan', 'colorpack-shield'); ?></h2>
                     <p class="cps-help"><?php esc_html_e('Looks for backdoors/web-shells by file name, location, and content signature. Nothing is changed on disk; this only reports what it finds.', 'colorpack-shield'); ?></p>
                     <div class="cps-card-foot">
-                        <button type="button" class="cps-btn cps-btn-primary" id="cps-scan-start" data-nonce="<?php echo esc_attr(wp_create_nonce(self::NONCE)); ?>"<?php echo $state !== null ? ' disabled' : ''; ?>>
-                            <?php esc_html_e('Start scan', 'colorpack-shield'); ?>
+                        <button type="button" class="cps-btn cps-btn-primary" id="cps-scan-start">
+                            <?php $state === null ? esc_html_e('Start scan', 'colorpack-shield') : esc_html_e('Continue the scan', 'colorpack-shield'); ?>
                         </button>
-                        <span id="cps-scan-progress" class="cps-help"></span>
                     </div>
+                    <div id="cps-scan-live" hidden></div>
                 </section>
 
                 <?php if ($result === null) : ?>
@@ -231,42 +232,47 @@ final class ScanPage
 
             // --- Start scan ---------------------------------------------------------------
 
-            var btn = document.getElementById('cps-scan-start');
-            var out = document.getElementById('cps-scan-progress');
-
-            if (btn) {
-                btn.addEventListener('click', function () {
-                    btn.disabled = true;
-
-                    function step() {
-                        post(<?php echo wp_json_encode(self::AJAX_STEP); ?>).then(function (res) {
-                            if (!res.success) {
-                                out.textContent = <?php echo wp_json_encode(__('Scan failed.', 'colorpack-shield')); ?>;
-
-                                return;
-                            }
-
-                            var d = res.data;
-
-                            if (d.busy) {
-                                setTimeout(step, 500);
-
-                                return;
-                            }
-
-                            out.textContent = d.seen + ' ' + <?php echo wp_json_encode(__('files seen,', 'colorpack-shield')); ?> + ' ' + d.findings + ' ' + <?php echo wp_json_encode(__('findings so far', 'colorpack-shield')); ?>;
-
-                            if (d.done) {
-                                window.location.reload();
-                            } else {
-                                setTimeout(step, 50);
-                            }
-                        });
+            function answer(action) {
+                return post(action).then(function (res) {
+                    if (!res.success) {
+                        throw new Error('scan');
                     }
 
-                    post(<?php echo wp_json_encode(self::AJAX_START); ?>).then(function () { step(); });
+                    return res.data;
                 });
             }
+
+            document.addEventListener('DOMContentLoaded', function () {
+            window.cpsScanLive({
+                root: document.getElementById('cps-scan-live'),
+                button: document.getElementById('cps-scan-start'),
+                labels: {
+                    starting: <?php echo wp_json_encode(__('Starting the scan…', 'colorpack-shield')); ?>,
+                    running: <?php echo wp_json_encode(__('Scanning…', 'colorpack-shield')); ?>,
+                    percent: <?php echo wp_json_encode(__('Scanning, about {p}%', 'colorpack-shield')); ?>,
+                    left: <?php echo wp_json_encode(__('about {t} left', 'colorpack-shield')); ?>,
+                    elapsed: <?php echo wp_json_encode(__('{t} so far', 'colorpack-shield')); ?>,
+                    current: <?php echo wp_json_encode(__('Looking at:', 'colorpack-shield')); ?>,
+                    seen: <?php echo wp_json_encode(__('Files looked at', 'colorpack-shield')); ?>,
+                    php: <?php echo wp_json_encode(__('PHP files read', 'colorpack-shield')); ?>,
+                    findings: <?php echo wp_json_encode(__('To look at', 'colorpack-shield')); ?>,
+                    slow: <?php echo wp_json_encode(__('The host is slow to answer ({s} s). The scan has not stopped and nothing is lost.', 'colorpack-shield')); ?>,
+                    retry: <?php echo wp_json_encode(__('The host answered with an error. Trying again in {s} s; nothing is lost.', 'colorpack-shield')); ?>,
+                    keep: <?php echo wp_json_encode(__('Keep this page open. If the scan is interrupted, come back and continue it; it does not start over.', 'colorpack-shield')); ?>,
+                    done: <?php echo wp_json_encode(__('Scan finished: {n} files, {h} to look at', 'colorpack-shield')); ?>,
+                    doneClean: <?php echo wp_json_encode(__('Scan finished: {n} files, nothing known to be wrong', 'colorpack-shield')); ?>,
+                    fail: <?php echo wp_json_encode(__('The scan stopped (the host may have cut the request). Nothing is lost; continue the scan.', 'colorpack-shield')); ?>,
+                    cont: <?php echo wp_json_encode(__('Continue the scan', 'colorpack-shield')); ?>,
+                    high: <?php echo wp_json_encode(__('Serious', 'colorpack-shield')); ?>,
+                    medium: <?php echo wp_json_encode(__('Medium', 'colorpack-shield')); ?>,
+                    low: <?php echo wp_json_encode(__('Low', 'colorpack-shield')); ?>
+                },
+                resume: <?php echo $state !== null ? 'true' : 'false'; ?>,
+                start: function () { return answer(<?php echo wp_json_encode(self::AJAX_START); ?>); },
+                step: function () { return answer(<?php echo wp_json_encode(self::AJAX_STEP); ?>); },
+                onDone: function () { window.location.reload(); }
+            });
+            });
 
             // --- Select-all checkbox -------------------------------------------------------
 
@@ -451,6 +457,8 @@ final class ScanPage
             $budget = self::budget();
             $state  = FileScanner::step($state, ABSPATH, microtime(true) + $budget, \is_array($ignore) ? array_map('strval', $ignore) : []);
 
+            $progress = ScanProgress::of($state, (int) (($store->read('result') ?? [])['seen'] ?? 0));
+
             if ($state['done']) {
                 $now  = time();
                 $base = $store->read('baseline');
@@ -461,12 +469,13 @@ final class ScanPage
                 $store->write('state', $state);
             }
 
-            wp_send_json_success([
-                'done'     => (bool) $state['done'],
-                'seen'     => (int) $state['seen'],
-                'php'      => (int) $state['php'],
-                'findings' => \count($state['findings']),
-            ]);
+            foreach ($progress['latest'] as &$f) {
+                $f['why'] = $f['rules'];
+            }
+
+            unset($f);
+
+            wp_send_json_success($progress);
         } finally {
             flock($lock, \LOCK_UN);
             fclose($lock);
@@ -947,11 +956,11 @@ final class ScanPage
         return trailingslashit(wp_upload_dir()['basedir']) . 'colorpack-shield/quarantine';
     }
 
-    /** Seconds one step may work: well inside the host's PHP time limit, never more than 6. */
+    /** Seconds one step may work: well inside the host's PHP time limit, never more than 1.5 (the screen updates once per step). */
     private static function budget(): float
     {
         $max = (int) ini_get('max_execution_time');
 
-        return $max > 0 ? max(1.0, min(6.0, $max * 0.35)) : 6.0;
+        return $max > 0 ? max(1.0, min(1.5, $max * 0.35)) : 1.5;
     }
 }

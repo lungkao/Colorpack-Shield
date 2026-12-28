@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.16.2
+
+- **The file scan is gentler on the server.** It now rests between steps about as long as the last step took (between
+  0.75 and 10 seconds) instead of asking again at once, so a full scan takes longer but leaves room for visitors. After a
+  server error it waits 5, 15, 30, 60 and then 120 seconds before trying again, instead of giving up after a few quick
+  retries.
+
+## 0.16.1
+
+- **Fewer false alarms in pictures.** The check for PHP hidden in an image or PDF reported ordinary photos whose
+  compressed data happened to spell a short tag such as `<?` followed by one letter. A short tag now has to be followed by
+  something that is really code. It also catches shapes it missed before (`<?php` followed by a comment or `@`,
+  `<?=$_GET[...]`).
+
+## 0.16.0
+
+- **File scan shows that it is working.** An animated bar and elapsed time, counters for files and PHP files, the
+  folder being walked, and the newest findings as they are found. From the second scan on it also estimates percent and
+  time left. It says when the host is slow to answer. The screen now updates about every 1.5 seconds (was up to 6).
+  An interrupted scan no longer leaves the start button disabled: it can be continued.
+- **Signed rule updates.** Extra detection rules can arrive between releases. Only a rule pack with a valid Colorpack
+  signature is accepted; a new rule logs before it blocks. On by default (**Signed rule updates** setting); packs are
+  delivered by the Shield Fleet add-on 1.1.0 or newer.
+- **Scanner catches more.** Signatures for search-engine cloakers, web shells that split their URL to hide it, loaders
+  that run a file from inside a zip, password gates read from a cookie or form field, encoded URLs, an `.htaccess` that
+  only lets the attacker's PHP files run, and the `lock360.php` name.
+
 ## 0.15.1
 
 - **Saving posts with HTML comments no longer trips the firewall.** The SQL shield took the opening of an HTML comment

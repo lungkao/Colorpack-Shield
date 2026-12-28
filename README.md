@@ -4,7 +4,7 @@
 
 **Fleet-hardening security for Joomla 4 / 5 / 6 — built for shared hosting.**
 
-[![Version](https://img.shields.io/badge/version-0.15.1-1f5fa8)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.17.0-1f5fa8)](CHANGELOG.md)
 [![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-1f5fa8)](LICENSE.txt)
 [![Joomla](https://img.shields.io/badge/Joomla-4%20%7C%205%20%7C%206-1f5fa8)](https://www.joomla.org)
 
@@ -38,6 +38,10 @@ their own without one.
 - **Web Application Firewall** covering the site, administrator, and API applications: SQL
   injection, XSS, local/remote file inclusion, malformed or hostile HTTP headers, and URL-path
   inspection (traversal, injected code, scanner/CVE probes, foreign-CMS paths).
+- **WordPress bot block**: refuses requests for WordPress files in the web server, before PHP starts — a tick box in
+  the `.htaccess` form for shared hosting, and an nginx block (Server screen or `cli/path_policy_export.php
+  --target=nginx-wpbots`) for servers you administer. For sites with no WordPress inside them; it also refuses
+  leftover `wp-content` files and redirects. A request refused here never reaches Shield, so the IP ban below does not see it.
 - **Targeted-attack IP ban**: a request for an old-CVE path, another CMS's files (WordPress's
   `/wp-login.php`, `/xmlrpc.php`, …), or a well-known web-shell name can block *and ban* the
   address outright for a configurable number of hours — built on a file-backed store, so it

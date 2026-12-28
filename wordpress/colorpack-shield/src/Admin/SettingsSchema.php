@@ -62,6 +62,7 @@ final class SettingsSchema
                 'shield_xss' => ['name' => 'shield_xss', 'type' => 'switch', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_SHIELD_XSS_LABEL', 'desc' => '', 'default' => '1'],
                 'shield_lfi' => ['name' => 'shield_lfi', 'type' => 'switch', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_SHIELD_LFI_LABEL', 'desc' => '', 'default' => '1'],
                 'shield_rfi' => ['name' => 'shield_rfi', 'type' => 'switch', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_SHIELD_RFI_LABEL', 'desc' => '', 'default' => '1'],
+                'rule_pack' => ['name' => 'rule_pack', 'type' => 'switch', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_RULE_PACK_LABEL', 'desc' => 'PLG_SYSTEM_COLORPACK_SHIELD_RULE_PACK_DESC', 'default' => '1'],
             ],
         ],
         'headers' => [

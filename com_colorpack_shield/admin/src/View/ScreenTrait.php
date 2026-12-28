@@ -35,6 +35,7 @@ trait ScreenTrait
 
         $this->getDocument()->getWebAssetManager()
             ->useStyle('com_colorpack_shield.admin')
+            ->useScript('com_colorpack_shield.scanlive')
             ->useScript('com_colorpack_shield.admin');
 
         ToolbarHelper::title(Text::_('COM_COLORPACK_SHIELD'), 'shield');

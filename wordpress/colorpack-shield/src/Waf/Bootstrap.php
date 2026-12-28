@@ -18,6 +18,7 @@ use Colorpack\WP\ColorpackShield\Net\ClientIp;
 use Colorpack\WP\ColorpackShield\Net\ClientIpResolver;
 use Colorpack\WP\ColorpackShield\Net\CloudflareRanges;
 use Colorpack\WP\ColorpackShield\Net\IpAllowList;
+use Colorpack\WP\ColorpackShield\Pack\PackStore;
 use Colorpack\WP\ColorpackShield\Net\TrustPolicy;
 use Colorpack\WP\ColorpackShield\RateLimit\ApcuRateStore;
 use Colorpack\WP\ColorpackShield\RateLimit\RateLimiter;
@@ -26,6 +27,7 @@ use Colorpack\WP\ColorpackShield\Safety\KillSwitch;
 use Colorpack\WP\ColorpackShield\Safety\KillSwitchAlert;
 use Colorpack\WP\ColorpackShield\Waf\Shield\CmdiShield;
 use Colorpack\WP\ColorpackShield\Waf\Shield\HeaderShield;
+use Colorpack\WP\ColorpackShield\Waf\Shield\PackShield;
 use Colorpack\WP\ColorpackShield\Waf\Shield\LfiShield;
 use Colorpack\WP\ColorpackShield\Waf\Shield\PathShield;
 use Colorpack\WP\ColorpackShield\Waf\Shield\RfiShield;
@@ -406,6 +408,28 @@ final class Bootstrap
         }
     }
 
+    private static function packStore(): PackStore
+    {
+        // COLORPACK_SHIELD_WP_TEST_PACK_KEYS exists only in the test suite, so a test can sign a pack with its own key.
+        return new PackStore(trailingslashit(wp_upload_dir()['basedir']) . 'colorpack-shield/rulepack', \defined('COLORPACK_SHIELD_WP_TEST_PACK_KEYS') ? COLORPACK_SHIELD_WP_TEST_PACK_KEYS : PackStore::KEYS);
+    }
+
+    /** A signed-in user who may edit others' content: a rule that hits such a person is a mistake, whatever the "trusted editors" setting says. */
+    private static function isSignedInEditor(): bool
+    {
+        try {
+            if (!\function_exists('wp_get_current_user')) {
+                return false;
+            }
+
+            $user = wp_get_current_user();
+
+            return (int) ($user->ID ?? 0) > 0 && user_can($user, 'edit_others_posts');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     private static function geoDecision(string $ip): ?string
     {
         if ($ip === '') {
@@ -569,6 +593,20 @@ final class Bootstrap
         }
 
         $path       = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+
+        // The signed rule pack: extra rules that arrive between releases (see PackStore). A bad or missing pack changes nothing.
+        if (!empty(self::$cfg['rule_pack'] ?? 1)) {
+            $store   = self::packStore();
+            $payload = $store->payload();
+
+            if ($payload !== null && $payload['rules'] !== []) {
+                $shields[]      = new PackShield($payload['rules'], $client, $path, self::isSignedInEditor(), static function (string $id, bool $editor) use ($store): void {
+                    $store->bump($id, $editor);
+                });
+                $scopes['pack'] = [$client];
+            }
+        }
+
         $pick       = $_GET['page'] ?? $_GET['action'] ?? '';
         $option     = \is_string($pick) ? (preg_replace('/[^a-z0-9_\-]/', '', strtolower($pick)) ?? '') : '';
         $exceptions = ExceptionRules::forRequest(ExceptionRules::parse((string) (self::$cfg['waf_exceptions'] ?? '')), $path, $option);

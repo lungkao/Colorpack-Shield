@@ -15,6 +15,7 @@
  */
 
 use Colorpack\WP\ColorpackShield\Scanner\FileScanner;
+use Colorpack\WP\ColorpackShield\Scanner\ScanProgress;
 use Colorpack\WP\ColorpackShield\Scanner\LocationRules;
 use Colorpack\WP\ColorpackShield\Scanner\ScanStore;
 use Colorpack\WP\ColorpackShield\Scanner\SignatureRules;
@@ -135,10 +136,49 @@ ok('an ordinary "block common exploits" .htaccess block is not flagged by either
     return !in_array('seo_cloaking_bot_redirect', $hits, true) && !in_array('googlebot_ip_condition', $hits, true);
 })());
 
+echo "== File scanner: cloaker + web shell + zip loader incident (2026-12-27) ==\n";
+
+// Redacted shapes of a real set of files that every earlier rule let through. No live address is kept.
+$incident = [
+    'stream_wrapper_include' => ["<?php /**  *//**  */require 'zip://a.zip#b';", '<?php include("data://text/plain;base64,PD9waHA=");', '<?php require_once "php://input";'],
+    'split_url_or_tag'       => ["<?php \$a = get('htt'.'ps://c.example.test/');", "<?php \$a = get('ht'.'tps://c2.example.test/');", "<?php \$n = '<'.'?p'.'hp';"],
+    'cookie_password_gate'   => ['<?php if (md5($_COOKIE[\'p8\']) == $hash) { $ok = true; }', '<?php if(md5($_POST["p"])==="0123456789abcdef0123456789abcdef"){}'],
+    'hex_encoded_url'        => ['<?php $a = explode(":", "68:74:74:70:73:3a:2f:2f:65:78");'],
+    'encoded_url_literal'             => ['<?php $base = base64_decode(\'aHR0cHM6Ly9leGFtcGxlLnRlc3Qv\');'],
+    'search_cloaker'         => ['<?php $bot = stripos($ua, "googlebot"); $r = $_SERVER["HTTP_REFERER"]; $c = array("ssl" => array("verify_peer" => false)); header("Location: " . $x);'],
+];
+
+foreach ($incident as $rule => $samples) {
+    $missed = array_filter($samples, static fn (string $code): bool => !in_array($rule, SignatureRules::scan($code), true));
+    ok("incident rule $rule catches its shapes", $missed === []);
+}
+
+$quiet = [
+    '<?php require "phar://app.phar/index.php";', '<?php $body = file_get_contents("php://input");', '<?php $u = "http" . "://" . $host; $v = \'http\' . \'s://\' . $host;',
+    '<?php $head = \'<\' . \'?php\' . "\\n";', '<?php $etag = md5($_POST["data"]); if ($etag == md5($old)) {}', '<?php $mac = "00:1a:2b:3c:4d:5e";',
+    '<?php $png = base64_decode("iVBORw0KGgo");', '<?php if (stripos($ua, "googlebot") !== false) { header("Location: /"); } $r = $_SERVER["HTTP_REFERER"];',
+];
+$noisy = array_filter($quiet, static fn (string $code): bool => SignatureRules::scan($code) !== []);
+ok('incident rules leave ordinary code alone', $noisy === []);
+ok('incident rules: severities', array_reduce(['stream_wrapper_include', 'split_url_or_tag', 'hex_encoded_url', 'search_cloaker'], static fn ($c, $r) => $c && SignatureRules::severity($r) === 'high', true)
+    && SignatureRules::severity('cookie_password_gate') === 'medium' && SignatureRules::severity('encoded_url_literal') === 'medium');
+
+$allowOnly = "<FilesMatch \".(py|exe|php)$\">\n Order allow,deny\n Deny from all\n</FilesMatch>\n<FilesMatch \"^(about.php|radio.php|index.php|lock360.php)$\">\n Order allow,deny\n Allow from all\n</FilesMatch>\n";
+ok('.htaccess that blocks all PHP except a chosen list of names is flagged high', in_array('htaccess_shell_allowlist', SignatureRules::scan($allowOnly, SignatureRules::HTACCESS_ANY), true)
+    && SignatureRules::severity('htaccess_shell_allowlist', SignatureRules::HTACCESS_ANY) === 'high');
+ok('.htaccess that only allows the front controller is not flagged', !in_array('htaccess_shell_allowlist', SignatureRules::scan("<FilesMatch \"\\.php$\">\n Deny from all\n</FilesMatch>\n<FilesMatch \"^(index\\.php)$\">\n Allow from all\n</FilesMatch>\n", SignatureRules::HTACCESS_ANY), true));
+ok('the shell name lock360.php is flagged', in_array('shell_name', LocationRules::check('lock360.php', 0100644), true));
+
 echo "== File scanner: PHP hidden behind a short open tag in an image (asianpa.org incident) ==\n";
 
 ok('a bare "<?" (short_open_tag) inside an image is caught, not just "<?php"/"<?="', preg_match(SignatureRules::PHP_IN_IMAGE, "GIF89a\n<? \$a=\"sys\".\"tem\";\$a(\$_GET[x]);?>") === 1);
 ok('"<?xml" is not mistaken for a hidden PHP tag', preg_match(SignatureRules::PHP_IN_IMAGE, '<?xml version="1.0"?><svg></svg>') === 0);
+
+// Picture data that happens to spell a short tag. The shapes are from real JPEG uploads that were reported as "serious".
+$noise = ['<?$Y.....nN', '<?N(JXX?a0', '<?$D:+....9', '<?d(P..+.R.+', '<?R0(.-^..}', "<?=a\x8f", '<?x=1', "<? \x9c\x02", '<?$ab+'];
+ok('random bytes in a picture that look like the start of a tag are not reported', array_filter($noise, static fn (string $n): bool => preg_match(SignatureRules::PHP_IN_IMAGE, "\xFF\xD8\x10" . $n . "\x00\x7f") === 1) === []);
+$real = ['<?php eval($_POST[x]);', '<?PHP @eval($c);', "<?php\n/* x */ system('id');", '<?=$_GET[0]?>', '<?= system($c) ?>', '<? system($_GET["c"]);', '<? $a="x";', '<?$a=$_POST[1];', '<?eval($_POST[1]);', '<?@assert($x);', '<?$_GET[0]($_GET[1]);', '<?include "x";', '<?echo shell_exec("id");', '<? if(isset($_GET["c"])) {', '<?base64_decode($x);'];
+ok('real hidden PHP is still reported in every tag style', array_values(array_filter($real, static fn (string $r): bool => preg_match(SignatureRules::PHP_IN_IMAGE, "GIF89a\n" . $r) !== 1)) === []);
 
 echo "== File scanner: names and places ==\n";
 
@@ -318,3 +358,38 @@ ok('a stored file bigger than the cap is not read at all', $ss->read('lastfiles'
 unlink($fsRoot . '/store/lastfiles.json.php');
 ok('delete removes it; no temporary file is left behind', $ss->read('result') === null && glob($fsRoot . '/store/*.tmp') === []);
 exec('rm -rf ' . escapeshellarg($fsRoot));
+
+echo "== File scanner: live progress ==\n";
+
+$pr = sys_get_temp_dir() . '/cps-progress-' . bin2hex(random_bytes(4));
+foreach (['wp-admin', 'wp-content/deep', 'wp-includes'] as $d) {
+    mkdir("$pr/$d", 0755, true);
+}
+file_put_contents("$pr/index.php", '<?php // home');
+file_put_contents("$pr/wp-admin/a.php", '<?php // a');
+file_put_contents("$pr/wp-content/deep/bad.php", '<?php system($_GET["c"]);');
+file_put_contents("$pr/wp-includes/c.php", '<?php // c');
+
+$ps = FileScanner::newState(1);
+$seq = [];
+
+for ($i = 0; $i < 30 && !$ps['done']; $i++) {
+    $ps    = FileScanner::step($ps, $pr, microtime(true) - 1);
+    $seq[] = ScanProgress::of($ps, 10);
+}
+
+$last = end($seq);
+$first = $seq[0];
+ok('progress lists the top folders in the order they are walked', array_column($first['tops'], 'name') === ['wp-includes', 'wp-content', 'wp-admin']);
+ok('before a folder is reached none of them is shown as finished', array_column($first['tops'], 'state') === ['now', 'wait', 'wait']);
+ok('a finished scan shows every top folder as done', $last['done'] === true && array_column($last['tops'], 'state') === ['ok', 'ok', 'ok']);
+ok('progress counts files, PHP files, findings and serious ones, and carries the estimate', $last['seen'] === 4 && $last['php'] === 4 && $last['findings'] === 1 && $last['high'] === 1 && $last['expected'] === 10);
+ok('the newest findings are listed with path, severity and rules', $last['latest'][0]['path'] === 'wp-content/deep/bad.php' && $last['latest'][0]['sev'] === 'high' && $last['latest'][0]['rules'] !== []);
+ok('the file being looked at is reported', array_filter(array_column($seq, 'current')) !== []);
+$many = FileScanner::newState(1);
+for ($i = 0; $i < 8; $i++) {
+    $many['findings'][] = ['path' => "f$i.php", 'rules' => ['eval_variable'], 'sev' => 'low'];
+}
+ok('only the five newest findings are sent, newest first', array_column(ScanProgress::of($many, 0)['latest'], 'path') === ['f7.php', 'f6.php', 'f5.php', 'f4.php', 'f3.php']);
+ok('a state saved by an older version still gives progress', ScanProgress::of(['findings' => [], 'queue' => [], 'seen' => 3, 'php' => 1, 'done' => false], 0)['tops'] === []);
+exec('rm -rf ' . escapeshellarg($pr));

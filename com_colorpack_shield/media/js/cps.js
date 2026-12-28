@@ -335,18 +335,15 @@
     }
 }());
 
-/* File scan: run the scan in short steps (a shared host gives every request only a few seconds). */
+/* File scan: run the scan in short steps (a shared host gives every request only a few seconds). The panel is scan-live.js. */
 (function () {
     'use strict';
 
     var btn = document.querySelector('[data-cps-scan]');
 
-    if (!btn || !window.fetch) {
+    if (!btn || !window.fetch || !window.cpsScanLive) {
         return;
     }
-
-    var status = document.getElementById('cps-scan-status');
-    var bar = document.getElementById('cps-scan-bar');
 
     function post(url) {
         var body = new FormData();
@@ -359,64 +356,23 @@
             }
 
             return r.json();
+        }).then(function (j) {
+            if (!j.ok) {
+                throw new Error('scan');
+            }
+
+            return j;
         });
     }
 
-    function fail() {
-        btn.disabled = false;
-        bar.hidden = true;
-        status.textContent = btn.getAttribute('data-msg-fail');
-    }
-
-    function loop(failures) {
-        post(btn.getAttribute('data-step')).then(function (j) {
-            if (!j.ok) {
-                throw new Error('step');
-            }
-
-            if (j.busy) {
-                setTimeout(function () { loop(failures); }, 1500);
-
-                return;
-            }
-
-            if (j.done) {
-                status.textContent = btn.getAttribute('data-msg-done');
-                window.location.reload();
-
-                return;
-            }
-
-            status.textContent = btn.getAttribute('data-msg-files').replace('%d', j.seen);
-            loop(0);
-        }).catch(function () {
-            // A step that timed out on a slow host is simply tried again a few times: the state is kept.
-            if (failures < 3) {
-                setTimeout(function () { loop(failures + 1); }, 1500);
-            } else {
-                fail();
-            }
-        });
-    }
-
-    btn.addEventListener('click', function () {
-        btn.disabled = true;
-        bar.hidden = false;
-        status.textContent = btn.getAttribute('data-msg-run');
-
-        if (btn.getAttribute('data-resume') === '1') {
-            loop(0);
-
-            return;
-        }
-
-        post(btn.getAttribute('data-start')).then(function (j) {
-            if (!j.ok) {
-                throw new Error('start');
-            }
-
-            loop(0);
-        }).catch(fail);
+    window.cpsScanLive({
+        root: document.getElementById('cps-scan-live'),
+        button: btn,
+        labels: JSON.parse(btn.getAttribute('data-labels')),
+        resume: btn.getAttribute('data-resume') === '1',
+        start: function () { return post(btn.getAttribute('data-start')); },
+        step: function () { return post(btn.getAttribute('data-step')); },
+        onDone: function () { window.location.reload(); }
     });
 }());
 

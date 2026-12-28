@@ -792,7 +792,6 @@ ipCheck('applying when the block is already there (same text) changes nothing an
 
 foreach ([
     'a 500 after the change' => ['/' => 500, '/administrator/' => 500],
-    'a front page that no longer answers' => ['/' => 0, '/administrator/' => 200],
     'a front page that became 403' => ['/' => 403, '/administrator/' => 200],
     'only the administrator changed' => ['/' => 200, '/administrator/' => 403],
 ] as $why => $after) {
@@ -800,6 +799,18 @@ foreach ([
     $r = (new HtaccessManager($hmRoot, $hmSite(['plain' => ['/' => 200, '/administrator/' => 200], 'blocked' => $after])))->apply($hmBlock);
     ipCheck("$why → the original is put back at once and the answer says so", $r['result'] === 'reverted' && file_get_contents($hmRoot . '/.htaccess') === $hmOrig && $r['after'] === $after);
 }
+
+foreach (['/' => ['/' => 0, '/administrator/' => 200], '/administrator/' => ['/' => 200, '/administrator/' => 0]] as $silent => $after) {
+    $hmReset($hmOrig);
+    $r = (new HtaccessManager($hmRoot, $hmSite(['plain' => ['/' => 200, '/administrator/' => 200], 'blocked' => $after])))->apply($hmBlock);
+    ipCheck("no answer from $silent after the change → put back, and reported as no answer, not as refused rules", $r['result'] === 'no_answer' && file_get_contents($hmRoot . '/.htaccess') === $hmOrig);
+}
+
+$hmReset($hmOrig);
+ignore_user_abort(false);
+(new HtaccessManager($hmRoot, $hmSite(['plain' => ['/' => 200, '/administrator/' => 200], 'blocked' => ['/' => 200, '/administrator/' => 200]])))->apply($hmBlock);
+ipCheck('a dropped browser or proxy connection cannot stop the check halfway', (bool) ignore_user_abort() === true);
+ignore_user_abort(false);
 
 $hmReset($hmOrig);
 $r = (new HtaccessManager($hmRoot, $hmSite(['plain' => ['/' => 0, '/administrator/' => 0], 'blocked' => ['/' => 0, '/administrator/' => 0]])))->apply($hmBlock);
