@@ -596,6 +596,7 @@ require __DIR__ . "/activity_view_tests.php";
 require __DIR__ . "/html_comment_tests.php";
 require __DIR__ . "/pack_tests.php";
 require __DIR__ . "/yootheme_guard_tests.php";
+require __DIR__ . "/known_exploit_tests.php";
 
 echo "\n";
 echo "PASS: $pass   FAIL: $fail\n";

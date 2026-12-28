@@ -50,3 +50,8 @@ ok('guard: an ordinary post reaches the site', $ygRun(['name' => 'somchai']) ===
 ok('guard: a stranger\'s preview data does not', str_starts_with($ygRun($ygPost($ygPlain)), 'Forbidden'));
 ok('guard: a signed-in editor may preview', $ygRun($ygPost($ygPlain), ['user' => 1]) === 'PASSED');
 ok('guard: …but may not send a function call', str_starts_with($ygRun($ygPost($ygLayout('call')), ['user' => 1]), 'Forbidden'));
+
+require_once __DIR__ . '/../colorpack-shield/src/Waf/KnownExploitGuard.php';
+
+ok('guard: the image handler cannot be told to save a file', str_starts_with($ygRun([], ['get' => ['src' => 'a.jpg', 'hash' => 'x', 'SAVE' => 'a.php'], 'server' => ['REQUEST_URI' => '/', 'REQUEST_METHOD' => 'GET', 'REMOTE_ADDR' => '8.8.4.4']]), 'Forbidden'));
+ok('guard: an ordinary picture request passes', $ygRun([], ['get' => ['src' => 'a.jpg', 'hash' => 'x'], 'server' => ['REQUEST_URI' => '/', 'REQUEST_METHOD' => 'GET', 'REMOTE_ADDR' => '8.8.4.4']]) === 'PASSED');

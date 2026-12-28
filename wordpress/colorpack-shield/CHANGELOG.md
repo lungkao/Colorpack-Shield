@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.2
+
+- **YOOtheme Pro's image handler can no longer be told to write files** (CVE-2026-102785, 5.0.0-5.0.52). Update
+  YOOtheme Pro all the same: this is a stopgap.
+
 ## 0.17.1
 
 - **The file scan finds what the YOOtheme attack leaves behind**: the small "am I able to run code" files (`mx_....php`

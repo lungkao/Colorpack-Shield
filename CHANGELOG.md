@@ -3,6 +3,13 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
+## 0.17.2 (Joomla and WordPress)
+
+- **Three old, severe flaws are now refused for sites that have not updated**: YOOtheme Pro's image handler writing
+  files (CVE-2026-102785, 5.0.0-5.0.52), Joomla's API listing the configuration with the database password
+  (CVE-2023-23752, 4.0.0-4.2.7), and a registration that picks its own user group (CVE-2016-8869, 3.4.4-3.6.3). Update
+  them all the same: this is a stopgap.
+
 ## 0.17.1 (Joomla and WordPress)
 
 - **The file scan finds what the YOOtheme attack leaves behind**: the small "am I able to run code" files (`mx_....php`

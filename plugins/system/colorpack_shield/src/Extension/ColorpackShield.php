@@ -62,6 +62,7 @@ use Colorpack\Plugin\System\ColorpackShield\Waf\Tolerance;
 use Colorpack\Plugin\System\ColorpackShield\Waf\WafEngine;
 use Colorpack\Plugin\System\ColorpackShield\Waf\BlockPage;
 use Colorpack\Plugin\System\ColorpackShield\Waf\ExceptionRules;
+use Colorpack\Plugin\System\ColorpackShield\Waf\KnownExploitGuard;
 use Colorpack\Plugin\System\ColorpackShield\Waf\WafResult;
 use Colorpack\Plugin\System\ColorpackShield\Waf\YoothemePreviewGuard;
 
@@ -370,6 +371,18 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
         // CVE-2026-154967: before anything else reads the request, and even where scanning is limited.
         if ($client === 'site' && (int) $this->params->get('cover_site', 1) && $this->yoothemePreviewGuard()) {
             return;
+        }
+
+        // Old, severe flaws whose requests look ordinary (see KnownExploitGuard).
+        if ($client !== 'administrator' && (int) $this->params->get($client === 'api' ? 'cover_api' : 'cover_site', 1)) {
+            $flaw = KnownExploitGuard::check($client, $_GET, $_POST);
+
+            if ($flaw !== '') {
+                $this->handled = true;
+                $this->block($client, WafResult::hit('exploit', $flaw, 'GET', 'request', strtoupper($flaw), WafResult::MODE_BLOCK, ''));
+
+                return;
+            }
         }
 
         // Administrator login protection (PLAN-ADMIN-PROTECTION.md A1): a locked

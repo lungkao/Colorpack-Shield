@@ -131,6 +131,13 @@ final class Bootstrap
             }
         }
 
+        // YOOtheme Pro's image handler (CVE-2026-102785); the other rules there are about Joomla itself.
+        if ($client === 'site' && KnownExploitGuard::check($client, $_GET, []) === 'cve-2026-102785') {
+            $ref = BlockPage::newRef();
+            self::log('BLOCK', ['client' => $client, 'ref' => $ref, 'shield' => 'exploit', 'rule' => 'cve-2026-102785', 'uri' => self::uri()]);
+            self::forbid($ref);
+        }
+
         if ($client === 'administrator' && self::adminScreenAllowlisted()) {
             return;
         }
