@@ -228,6 +228,12 @@
                 <field name="gate_cookie_hours" type="number" min="1" max="168" step="1" default="12"
                        label="PLG_SYSTEM_COLORPACK_SHIELD_GATE_COOKIE_HOURS_LABEL"
                        description="PLG_SYSTEM_COLORPACK_SHIELD_GATE_COOKIE_HOURS_DESC" showon="gate_enabled:1" />
+                <field name="admin_relax" type="radio" layout="joomla.form.field.radio.switcher"
+                       label="PLG_SYSTEM_COLORPACK_SHIELD_ADMIN_RELAX_LABEL"
+                       description="PLG_SYSTEM_COLORPACK_SHIELD_ADMIN_RELAX_DESC" default="1">
+                    <option value="0">JNO</option>
+                    <option value="1">JYES</option>
+                </field>
                 <field name="trusted_relax" type="radio" layout="joomla.form.field.radio.switcher"
                        label="PLG_SYSTEM_COLORPACK_SHIELD_TRUSTED_RELAX_LABEL"
                        description="PLG_SYSTEM_COLORPACK_SHIELD_TRUSTED_RELAX_DESC" default="0">

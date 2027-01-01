@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.4
+
+- **Smoother back end**: what a signed-in administrator sends from this site's own forms is no longer inspected;
+  editors are still checked with noisy rules relaxed. Can be switched off in the settings.
+- **Security fix**: a WAF or proxy that is not listed as a reverse proxy can no longer be trusted as one visitor.
+- **Fix**: the upload allow-list accepts entries typed as `.jpg`, `jpg png` or `jpg;png`.
+- The Activity screen shows which file an upload block was about.
+
 ## 0.17.3
 
 - **Security fix**: "cancel" and "start" on the two-factor page could remove or replace a working second factor

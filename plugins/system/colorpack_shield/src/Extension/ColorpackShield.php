@@ -42,6 +42,7 @@ use Colorpack\Plugin\System\ColorpackShield\RateLimit\ApcuRateStore;
 use Colorpack\Plugin\System\ColorpackShield\RateLimit\RateStores;
 use Colorpack\Plugin\System\ColorpackShield\RateLimit\RateLimiter;
 use Colorpack\Plugin\System\ColorpackShield\RateLimit\RateVerdict;
+use Colorpack\Plugin\System\ColorpackShield\Waf\AdminRelax;
 use Colorpack\Plugin\System\ColorpackShield\Waf\BodyParser;
 use Colorpack\Plugin\System\ColorpackShield\Waf\BuilderLayout;
 use Colorpack\Plugin\System\ColorpackShield\Waf\RequestData;
@@ -273,7 +274,7 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
 
             $client = $this->clientIp();
 
-            if (!IpAllowList::isSafeToAutoAdd($client, $this->cloudflareRanges(), $this->trustedProxies())) {
+            if ($client->unlistedProxy || !IpAllowList::isSafeToAutoAdd($client, $this->cloudflareRanges(), $this->trustedProxies())) {
                 $app->enqueueMessage(Text::_('PLG_SYSTEM_COLORPACK_SHIELD_ADMIN_IP_NOT_ADDED'), 'warning');
 
                 return;
@@ -399,9 +400,9 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
             $this->adminLoginGate($app);
         }
 
-        // Admin allowlist: never risk locking a Super User out of a trusted
+        // Skipped components: never risk locking a signed-in user out of a trusted
         // component whose params legitimately contain regex-like values.
-        if ($client === 'administrator') {
+        if ($client === 'administrator' && $this->signedIn()) {
             $option = (string) $app->getInput()->getCmd('option', '');
 
             if ($option !== '' && $this->isAllowlisted($option)) {
@@ -444,9 +445,10 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
         // P1.1: inspect uploaded files before the payload WAF — a malicious
         // upload is a threat regardless of its form-field values.
         if ((int) $this->params->get('scan_uploads', 1) && !empty($_FILES)) {
+            // The allow-list limits what visitors may send; dangerous files are refused from everyone.
             $scanner = new UploadScanner(
                 (int) $this->params->get('upload_max_bytes', 52428800),
-                $this->parseList((string) $this->params->get('upload_allowlist', ''))
+                $this->adminRelax() === AdminRelax::NONE ? $this->parseList((string) $this->params->get('upload_allowlist', '')) : []
             );
 
             $threat = $scanner->scan(UploadScanner::normalize($_FILES));
@@ -499,6 +501,11 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
         // A page-builder layout saved by a signed-in editor: its JSON-LD blocks are data, not script (BuilderLayout).
         if ($client === 'administrator' && $this->trustLevel() >= Tolerance::LOW && isset($sources['POST'])) {
             $sources['POST'] = BuilderLayout::relax($sources['POST']);
+        }
+
+        // A Super User saving code, layouts or articles: what the form carries is theirs to send.
+        if ($this->adminRelax() === AdminRelax::SUPER) {
+            $sources = array_intersect_key($sources, ['GET' => 1, 'COOKIE' => 1, 'HEADER' => 1]);
         }
 
         $data = new RequestData($sources);
@@ -1464,7 +1471,7 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
      */
     private function trustLevel(): int
     {
-        return $this->trust ??= $this->computeTrustLevel();
+        return $this->trust ??= max($this->computeTrustLevel(), $this->adminRelax() === AdminRelax::NONE ? Tolerance::NONE : Tolerance::MEDIUM);
     }
 
     /** ' trust=N uid=M' for a log row: who was asking and how far they were trusted (uid only for a signed-in user). */
@@ -1573,6 +1580,33 @@ final class ColorpackShield extends CMSPlugin implements SubscriberInterface
         }
 
         return $out;
+    }
+
+    private function signedIn(): bool
+    {
+        try {
+            $user = $this->getApplication()?->getIdentity();
+
+            return $user !== null && (int) ($user->id ?? 0) > 0 && empty($user->guest);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** {@see AdminRelax}: what a signed-in back-end user is spared. Any doubt means nothing. */
+    private function adminRelax(): string
+    {
+        try {
+            $app = $this->getApplication();
+
+            if ($app === null || !$app->isClient('administrator') || !$this->signedIn()) {
+                return AdminRelax::NONE;
+            }
+
+            return AdminRelax::level((int) $this->params->get('admin_relax', 1) === 1, true, (bool) $app->getIdentity()->authorise('core.admin'), $_SERVER);
+        } catch (\Throwable) {
+            return AdminRelax::NONE;
+        }
     }
 
     private function isAllowlisted(string $option): bool

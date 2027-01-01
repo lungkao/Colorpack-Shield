@@ -108,7 +108,7 @@ final class ClientIpResolver
             return new ClientIp($edge, $edge, ClientIp::VIA_PROXY, $ignored);
         }
 
-        return new ClientIp($edge, $edge, ClientIp::VIA_DIRECT, $ignored);
+        return new ClientIp($edge, $edge, ClientIp::VIA_DIRECT, $ignored, !$viaProxy && $chain !== [] && !\in_array($remote, $chain, true));
     }
 
     /**

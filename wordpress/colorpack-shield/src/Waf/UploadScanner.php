@@ -66,10 +66,14 @@ final class UploadScanner
      * @param  int       $maxBytes   per-file size cap (0 = no cap)
      * @param  string[]  $allowExt   if non-empty, ONLY these extensions pass
      */
-    public function __construct(
-        private readonly int $maxBytes = 10485760,
-        private readonly array $allowExt = []
-    ) {
+    /** @var string[] */
+    private readonly array $allowExt;
+
+    public function __construct(private readonly int $maxBytes = 10485760, array $allowExt = [])
+    {
+        // Take the list however it was typed: ".jpg, png; *.pdf" means jpg, png and pdf.
+        $typed          = preg_split('/[\s,;]+/', strtolower(implode(' ', $allowExt))) ?: [];
+        $this->allowExt = array_values(array_filter(array_map(static fn (string $e): string => ltrim($e, '*.'), $typed), 'strlen'));
     }
 
     /**

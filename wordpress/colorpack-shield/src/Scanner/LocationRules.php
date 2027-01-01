@@ -38,6 +38,11 @@ final class LocationRules
         'world_writable'      => 'low',
         // From a real incident (asianpa.org, 2026-10-30): both found on files that no existing rule
         // named by extension or location alone.
+        // The front folder of a site holds a handful of known PHP files; anything else was put there
+        // by somebody (asianpa.org, 2027-01-01: "d4a0dbe808.php", "amcik.php", an ALFA_DATA folder).
+        'random_root_php'     => 'high',
+        'stray_root_php'      => 'medium',
+        'shell_kit_folder'    => 'high',
         'question_mark_name'  => 'high',
         'quarantined'         => 'high',
     ];
@@ -67,6 +72,11 @@ final class LocationRules
         // A literal "?" in a stored file name is not something any CMS or upload handler produces
         // on its own; every sample from the same incident that used a disguised extension
         // (image.jpg?.php, image.jpg?.phar, …) had one.
+        // The ALFA web shell keeps its working files in a folder of this name.
+        if (preg_match('~(?:^|/)alfa_data/~', $lower) === 1) {
+            $out[] = 'shell_kit_folder';
+        }
+
         if (str_contains($base, '?')) {
             $out[] = 'question_mark_name';
         }
@@ -102,6 +112,11 @@ final class LocationRules
 
         if ($isPhp && ($perms & 0002) !== 0) {
             $out[] = 'world_writable';
+        }
+
+        // Only when nothing above has already named the file.
+        if ($out === [] && $isPhp && !str_contains($rel, '/') && preg_match('/^(?:index|wp-activate|wp-blog-header|wp-comments-post|wp-config|wp-config-sample|wp-cron|wp-links-opml|wp-load|wp-login|wp-mail|wp-settings|wp-signup|wp-trackback|xmlrpc|wordfence-waf)\.php$/', $base) !== 1) {
+            $out[] = preg_match('/^[0-9a-f]{8,}\./', $base) === 1 ? 'random_root_php' : 'stray_root_php';
         }
 
         return array_values(array_unique($out));

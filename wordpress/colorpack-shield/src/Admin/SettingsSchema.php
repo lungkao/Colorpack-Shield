@@ -19,7 +19,7 @@ final class SettingsSchema
 {
     /** The settings most sites ever touch; everything else is "Advanced" (same list as the Joomla edition). */
     public const BASIC = [
-        'waf_enabled', 'cover_site', 'cover_admin', 'cover_api', 'allow_ips', 'alert_email', 'killswitch_token', 'auto_allow_admin',
+        'waf_enabled', 'cover_site', 'cover_admin', 'cover_api', 'admin_relax', 'allow_ips', 'alert_email', 'killswitch_token', 'auto_allow_admin',
         'trust_cloudflare', 'header_mode', 'sec_headers_enabled', 'path_mode', 'login_lockout', 'mfa_enforce',
     ];
 
@@ -106,6 +106,7 @@ final class SettingsSchema
                 'gate_enabled' => ['name' => 'gate_enabled', 'type' => 'switch', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_GATE_ENABLED_LABEL', 'desc' => 'PLG_SYSTEM_COLORPACK_SHIELD_GATE_ENABLED_DESC', 'default' => '0'],
                 'gate_key' => ['name' => 'gate_key', 'type' => 'text', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_GATE_KEY_LABEL', 'desc' => 'PLG_SYSTEM_COLORPACK_SHIELD_GATE_KEY_DESC', 'default' => '', 'showon' => 'gate_enabled:1'],
                 'gate_cookie_hours' => ['name' => 'gate_cookie_hours', 'type' => 'number', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_GATE_COOKIE_HOURS_LABEL', 'desc' => 'PLG_SYSTEM_COLORPACK_SHIELD_GATE_COOKIE_HOURS_DESC', 'default' => '12', 'min' => '1', 'max' => '168', 'step' => '1', 'showon' => 'gate_enabled:1'],
+                'admin_relax' => ['name' => 'admin_relax', 'type' => 'switch', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_ADMIN_RELAX_LABEL', 'desc' => 'PLG_SYSTEM_COLORPACK_SHIELD_ADMIN_RELAX_DESC', 'default' => '1'],
                 'trusted_relax' => ['name' => 'trusted_relax', 'type' => 'switch', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_TRUSTED_RELAX_LABEL', 'desc' => 'PLG_SYSTEM_COLORPACK_SHIELD_TRUSTED_RELAX_DESC', 'default' => '0'],
                 'trusted_relax_countries' => ['name' => 'trusted_relax_countries', 'type' => 'text', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_TRUSTED_RELAX_COUNTRIES_LABEL', 'desc' => 'PLG_SYSTEM_COLORPACK_SHIELD_TRUSTED_RELAX_COUNTRIES_DESC', 'default' => 'TH', 'showon' => 'trusted_relax:1'],
                 'admin_ip_enforce' => ['name' => 'admin_ip_enforce', 'type' => 'switch', 'label' => 'PLG_SYSTEM_COLORPACK_SHIELD_ADMIN_IP_ENFORCE_LABEL', 'desc' => 'PLG_SYSTEM_COLORPACK_SHIELD_ADMIN_IP_ENFORCE_DESC', 'default' => '0'],

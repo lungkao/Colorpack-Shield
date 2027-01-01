@@ -25,7 +25,7 @@ class SettingsModel extends BaseDatabaseModel
 {
     /** The settings most sites ever touch; everything else is "Advanced". */
     public const BASIC = [
-        'cover_site', 'cover_admin', 'cover_api', 'allow_ips', 'alert_email', 'killswitch_token', 'auto_allow_admin',
+        'cover_site', 'cover_admin', 'cover_api', 'admin_relax', 'allow_ips', 'alert_email', 'killswitch_token', 'auto_allow_admin',
         'trust_cloudflare', 'header_mode', 'path_mode', 'login_lockout', 'mfa_enforce',
     ];
 

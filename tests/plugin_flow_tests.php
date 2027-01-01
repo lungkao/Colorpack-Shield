@@ -155,3 +155,54 @@ unlink(JPATH_ROOT . '/colorpack_shield.disable');
 @rmdir($flowBase . '/root/administrator');
 @rmdir($flowBase . '/root');
 @rmdir($flowBase);
+
+echo "== Plugin flow: signed-in back-end users ==\n";
+
+$person = static fn (bool $super, bool $guest = false): object => new class ($super, $guest) {
+    public int $id;
+    public function __construct(private bool $super, public bool $guest)
+    {
+        $this->id = $guest ? 0 : 42;
+    }
+    public function authorise(string $action, $asset = null): bool
+    {
+        return !$this->guest && ($action !== 'core.admin' || $this->super);
+    }
+};
+$back = static function (?object $who, array $post, array $get = [], array $files = [], array $params = [], array $server = [], string $option = 'com_content'): array {
+    $_SERVER = $server + ['REMOTE_ADDR' => '198.51.100.30', 'REQUEST_URI' => '/administrator/index.php', 'REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'];
+    [$_GET, $_POST, $_COOKIE, $_FILES] = [$get, $post, [], $files];
+    $subject = new stdClass();
+    $plugin  = new ColorpackShield($subject, ['params' => $params]);
+    $app     = new FakeApp('administrator', ['identity' => $who, 'input' => ['option' => $option]]);
+    $plugin->setApplication($app);
+    ob_start();
+    try {
+        $plugin->onAfterInitialise(new Event('onAfterInitialise'));
+        $blocked = false;
+    } catch (RequestEnded $e) {
+        $blocked = true;
+    }
+    ob_end_clean();
+
+    return ['blocked' => $blocked, 'status' => $app->headers['status'] ?? ''];
+};
+$code  = ['jform' => ['articletext' => "<script>alert(1)</script> 1' UNION SELECT a FROM b-- -"]];
+$pdf   = tempnam(sys_get_temp_dir(), 'cpsup');
+file_put_contents($pdf, '%PDF-1.4 plain');
+$doc   = ['file' => ['name' => 'report.pdf', 'type' => 'application/pdf', 'tmp_name' => $pdf, 'error' => 0, 'size' => 14]];
+$only  = ['upload_allowlist' => 'jpg'];
+
+flowCheck('Super User saves code from the back end', $back($person(true), $code), false);
+flowCheck('nobody signed in: the same form', $back($person(false, true), $code), true);
+flowCheck('another back-end user: injection and script are still refused', $back($person(false), $code), true);
+flowCheck('another back-end user: a pasted comment that looks like SQL', $back($person(false), ['jform' => ['articletext' => "see the note -- next' -- "]]), false);
+flowCheck('Super User, but the URL itself carries the attack', $back($person(true), [], $attack), true);
+flowCheck('Super User, but the form was sent from another site', $back($person(true), $code, [], [], [], ['HTTP_SEC_FETCH_SITE' => 'cross-site']), true);
+flowCheck('Super User, older browser, Origin of another site', $back($person(true), $code, [], [], [], ['HTTP_HOST' => 'www.example.test', 'HTTP_ORIGIN' => 'https://evil.test']), true);
+flowCheck('Super User with the relaxation switched off', $back($person(true), $code, [], [], ['admin_relax' => 0]), true);
+flowCheck('signed-in user uploads a type outside the public allow-list', $back($person(false), [], [], $doc, $only), false);
+flowCheck('nobody signed in: the same upload', $back($person(false, true), [], [], $doc, $only), true);
+flowCheck('Super User still cannot upload PHP', $back($person(true), [], [], $shell = ['f' => ['name' => 'shell.php', 'type' => 'text/plain', 'tmp_name' => $pdf, 'error' => 0, 'size' => 14]]), true);
+flowCheck('skipped component: only for someone signed in', $back($person(false, true), $code, [], [], ['admin_allowlist' => 'com_jce'], [], 'com_jce'), true);
+@unlink($pdf);

@@ -185,6 +185,9 @@ ipCheck('double extension, hidden PHP, shell names, foreign-CMS names, world-wri
 // From the asianpa.org incident: a nested images/ folder, a literal "?" in a file name, an
 // already-quarantined ".suspected" file, and the "php\d*" extension generalisation (php56).
 ipCheck('images/ is caught at any depth, not just the top level', $lc('media/mailto/images/a.php') === ['php_in_uploads'] && $lc('templates/t/images/a.php') === ['php_in_uploads']);
+ipCheck('front folder: a random or unknown PHP file is flagged, the system\'s own are not', $lc('d4a0dbe808.php') === ['random_root_php'] && $lc('amcik.php') === ['stray_root_php'] && $lc('index.php') === [] && $lc('configuration.php') === []);
+ipCheck('a PHP file deeper in the site is not a stray', $lc('templates/t/d4a0dbe808.php') === []);
+ipCheck('ALFA_DATA folder is flagged', $lc('ALFA_DATA/alfacgiapi/perl.alfa') === ['shell_kit_folder']);
 ipCheck('a literal "?" in a file name is flagged regardless of its extension', $lc('media/mailto/images/athumbnail_w.jpg?.php') === ['php_in_uploads', 'question_mark_name']
     && $lc('templates/system/thumbnail.png?.php') === ['question_mark_name'] && $lc('media/mailto/images/athumbnail_w.jpg?.phmlL') === ['question_mark_name']
     && $lc('index.php') === [] && $lc('media/x.jpg') === []);

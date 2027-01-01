@@ -3,6 +3,19 @@
 Everything here is built for **shared hosting** (no server administrator rights, maybe no shell). Server-level
 measures are always optional extras; the plugin and the web screens stand on their own.
 
+## 0.17.4 (Joomla and WordPress)
+
+- **Smoother back end**: what a signed-in Super User sends from a form is no longer inspected, so saving articles,
+  templates, page builders and editor uploads is not blocked. Other back-end users are still checked, with noisy rules
+  relaxed and no upload allow-list. Visitors, the address itself, dangerous files and the login protection are
+  unchanged. Switch it off under "Do not get in the way of signed-in administrators".
+- Skipped administrator components now require someone to be signed in.
+- **Security fix**: behind a WAF or proxy that is not listed under "reverse proxy", the proxy's address could be on the
+  trusted list, and then every visitor skipped all protection, including the administrator access key. Such a request
+  now gets no trust, and the address is no longer added by itself. List your WAF address as a reverse proxy.
+- **Fix**: the upload allow-list accepts entries typed as `.jpg`, `jpg png` or `jpg;png`; before, they refused every file.
+- The Activity screen shows which file an upload block was about.
+
 ## 0.17.3 (Joomla and WordPress)
 
 - **A new Dashboard**: the score and the things to act on at the top, a chart of the last 7 days of attacks with the

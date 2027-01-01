@@ -102,7 +102,7 @@ final class ActivityPage
                                             $cc = ($row['ip'] ?? '') !== '' ? \Colorpack\WP\ColorpackShield\Net\IpCountry::lookup($row['ip'], !empty(\Colorpack\WP\ColorpackShield\Admin\Settings::get()['ip_country_lookup'])) : null;
                                             if ($cc !== null) : ?> <span class="cps-muted" title="<?php esc_attr_e('Country', 'colorpack-shield'); ?>"><?php echo esc_html(\Colorpack\WP\ColorpackShield\Net\IpCountry::label($cc)); ?></span><?php endif; ?></td>
                                         <td><?php echo esc_html($row['f']['client'] ?? ''); ?></td>
-                                        <td><?php echo esc_html(($row['f']['shield'] ?? '') . ' / ' . ($row['f']['rule'] ?? '')); ?></td>
+                                        <td><?php echo esc_html(isset($row['f']['kind']) ? $row['f']['kind'] . ' / ' . ($row['f']['reason'] ?? '') . (isset($row['f']['file']) ? ' / ' . $row['f']['file'] : '') : ($row['f']['shield'] ?? '') . ' / ' . ($row['f']['rule'] ?? '')); ?></td>
                                         <td><?php echo esc_html($row['f']['uri'] ?? ''); ?></td>
                                         <td><?php echo esc_html($row['f']['sample'] ?? ''); ?>
                                             <?php if (($row['f']['note'] ?? '') === 'tolerated') : ?>

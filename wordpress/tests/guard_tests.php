@@ -49,6 +49,16 @@ ok('with the emergency file in wp-content the guard steps aside', $guard($attack
 unlink($content . '/colorpack_shield.disable');
 rmdir($content);
 
+$code = ['content' => "<script>alert(1)</script> 1' UNION SELECT a FROM b-- -"];
+$send = ['settings' => $on, 'post' => $code, 'server' => ['REQUEST_URI' => '/wp-admin/post.php', 'REQUEST_METHOD' => 'POST'], 'admin' => true];
+ok('signed-in administrator saves code', $guard($send + ['signed_in' => 'admin']) === 'PASSED');
+ok('nobody signed in: the same form is refused', $refusal($guard($send)) === 'Forbidden');
+ok('an editor is still refused an injection', $refusal($guard($send + ['signed_in' => 'editor'])) === 'Forbidden');
+ok('administrator, but the URL carries the attack', $refusal($guard(['settings' => $on, 'get' => ['id' => "1' UNION SELECT a FROM b-- -"], 'signed_in' => 'admin'])) === 'Forbidden');
+ok('administrator, but sent from another site', $refusal($guard(['server' => $send['server'] + ['HTTP_SEC_FETCH_SITE' => 'cross-site']] + $send + ['signed_in' => 'admin'])) === 'Forbidden');
+ok('relaxation switched off', $refusal($guard(['settings' => $on + ['admin_relax' => '0']] + $send + ['signed_in' => 'admin'])) === 'Forbidden');
+
+
 // Rate limit: with no APCu the file counter does the counting (the whole point of the fallback).
 $rate = ['settings' => $on + ['rate_enabled' => '1', 'rate_limit' => '3', 'rate_window' => '60', 'path_scan' => '0', 'header_scan' => '0'], 'get' => ['q' => 'x']];
 $answers = [];

@@ -192,6 +192,9 @@ ok('WordPress\'s own real files are never flagged as foreign (the inverse of the
 // From the asianpa.org incident: a nested uploads folder, a literal "?" in a file name, an
 // already-quarantined ".suspected" file, and the "php\d*" extension generalisation (php56).
 ok('wp-content/uploads/ is caught at any depth, not just the top level', $lc('wp-content/uploads/2026/01/a.php') === ['php_in_uploads'] && $lc('wp-content/themes/t/wp-content/uploads/a.php') === ['php_in_uploads']);
+ok('front folder: a random or unknown PHP file is flagged, the system\'s own are not', $lc('d4a0dbe808.php') === ['random_root_php'] && $lc('amcik.php') === ['stray_root_php'] && $lc('index.php') === [] && $lc('wp-login.php') === []);
+ok('a PHP file deeper in the site is not a stray', $lc('templates/t/d4a0dbe808.php') === []);
+ok('ALFA_DATA folder is flagged', $lc('ALFA_DATA/alfacgiapi/perl.alfa') === ['shell_kit_folder']);
 ok('a literal "?" in a file name is flagged regardless of its extension', $lc('wp-content/uploads/2026/thumbnail_w.jpg?.php') === ['php_in_uploads', 'question_mark_name']
     && $lc('wp-content/themes/t/thumbnail.png?.php') === ['question_mark_name'] && $lc('wp-content/uploads/2026/thumbnail_w.jpg?.phmlL') === ['question_mark_name']
     && $lc('index.php') === [] && $lc('wp-content/themes/t/x.jpg') === []);

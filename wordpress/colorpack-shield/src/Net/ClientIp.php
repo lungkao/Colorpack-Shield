@@ -33,12 +33,16 @@ final class ClientIp
      * @param  bool    $headerIgnored   A CF-Connecting-IP header was present but NOT trusted
      *                                  (edge is not Cloudflare). Worth logging: either a spoof
      *                                  attempt or Cloudflare being bypassed/misconfigured.
+     * @param  bool    $unlistedProxy   The request carries a forwarded address other than the one that
+     *                                  connected, and that one is not a listed proxy: it may be a WAF
+     *                                  every visitor shares, so it must never be trusted as one person.
      */
     public function __construct(
         public readonly string $ip,
         public readonly string $edge,
         public readonly string $via,
-        public readonly bool $headerIgnored = false
+        public readonly bool $headerIgnored = false,
+        public readonly bool $unlistedProxy = false
     ) {
     }
 }

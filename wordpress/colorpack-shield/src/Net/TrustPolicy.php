@@ -29,7 +29,7 @@ final class TrustPolicy
 
     public static function decide(ClientIp $client, bool $listed): string
     {
-        if (!$listed || $client->ip === '') {
+        if (!$listed || $client->ip === '' || $client->unlistedProxy) {
             return self::NONE;
         }
 

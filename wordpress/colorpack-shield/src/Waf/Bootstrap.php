@@ -167,7 +167,8 @@ final class Bootstrap
         if (self::$cfg['scan_uploads'] && !empty($_FILES)) {
             $scanner = new \Colorpack\WP\ColorpackShield\Waf\UploadScanner(
                 (int) self::$cfg['upload_max_bytes'],
-                self::parseList((string) self::$cfg['upload_allowlist'])
+                // The allow-list limits what visitors may send; dangerous files are refused from everyone.
+                self::adminRelax() === AdminRelax::NONE ? self::parseList((string) self::$cfg['upload_allowlist']) : []
             );
             $threat = $scanner->scan(\Colorpack\WP\ColorpackShield\Waf\UploadScanner::normalize($_FILES));
 
@@ -203,6 +204,11 @@ final class Bootstrap
             if ($headers !== []) {
                 $sources['HEADER'] = $headers;
             }
+        }
+
+        // An administrator saving code, blocks or posts: what the form carries is theirs to send.
+        if (self::adminRelax() === AdminRelax::SUPER) {
+            $sources = array_intersect_key($sources, ['GET' => 1, 'COOKIE' => 1, 'HEADER' => 1, 'PATH' => 1]);
         }
 
         $found = self::engine($client)->inspectAll($client, new RequestData($sources));
@@ -380,7 +386,7 @@ final class Bootstrap
      */
     private static function trustLevel(string $client): int
     {
-        return self::$trust ??= self::computeTrustLevel($client);
+        return self::$trust ??= max(self::computeTrustLevel($client), self::adminRelax() === AdminRelax::NONE ? Tolerance::NONE : Tolerance::MEDIUM);
     }
 
     /**
@@ -446,6 +452,30 @@ final class Bootstrap
     }
 
     /** A signed-in user who may edit others' content: a rule that hits such a person is a mistake, whatever the "trusted editors" setting says. */
+    /**
+     * {@see AdminRelax}. WordPress saves from wp-admin, the REST API and admin-ajax, so the signed-in person
+     * counts wherever the request goes. The login cookie is only read: setting the current user this early
+     * would break the sign-in of plugins that load after this one.
+     */
+    private static function adminRelax(): string
+    {
+        try {
+            if (empty(self::$cfg['admin_relax']) || !\function_exists('wp_validate_auth_cookie')) {
+                return AdminRelax::NONE;
+            }
+
+            $id = (int) wp_validate_auth_cookie('', 'logged_in');
+
+            if ($id <= 0 || !user_can($id, 'edit_others_posts')) {
+                return AdminRelax::NONE;
+            }
+
+            return AdminRelax::level(true, true, user_can($id, 'manage_options'), $_SERVER);
+        } catch (\Throwable) {
+            return AdminRelax::NONE;
+        }
+    }
+
     private static function isSignedInEditor(): bool
     {
         try {

@@ -896,6 +896,20 @@ ipCheck('log value: a field name cannot forge other fields of the line', $lvF['s
 $lvF = $lvLine('kind=upload file=' . $lv::text('my photo shield=sqli src=POST key=id.php') . ' detail=d ip=203.0.113.9');
 ipCheck('log value: a file name keeps its spaces and forges nothing', $lvF['shield'] === 'xss' && !isset($lvF['key']) && str_starts_with($lvF['file'], 'my photo'));
 ipCheck('log value: ordinary names are unchanged', $lv::field('jform[title]') === 'jform[title]' && $lv::uri('/index.php?option=com_content&id=1') === '/index.php?option=com_content&id=1');
+foreach (['Net/TrustPolicy', 'Waf/UploadThreat', 'Waf/UploadScanner'] as $c) {
+    require_once dirname(__DIR__) . "/plugins/system/colorpack_shield/src/$c.php";
+}
+$wafSrv = ['REMOTE_ADDR' => '87.124.9.4', 'HTTP_X_FORWARDED_FOR' => '8.8.8.8'];
+$bare = (new \Colorpack\Plugin\System\ColorpackShield\Net\ClientIpResolver([], [], true))->resolve($wafSrv);
+ipCheck('WAF not configured: a listed WAF address gets no trust at all', \Colorpack\Plugin\System\ColorpackShield\Net\TrustPolicy::decide($bare, true) === \Colorpack\Plugin\System\ColorpackShield\Net\TrustPolicy::NONE && $bare->unlistedProxy);
+$set = (new \Colorpack\Plugin\System\ColorpackShield\Net\ClientIpResolver([], ['87.124.9.4'], true))->resolve($wafSrv);
+ipCheck('WAF configured as a proxy: the real visitor address is used', $set->ip === '8.8.8.8' && !$set->unlistedProxy);
+$own = (new \Colorpack\Plugin\System\ColorpackShield\Net\ClientIpResolver([], [], true))->resolve(['REMOTE_ADDR' => '8.8.8.8', 'HTTP_X_REAL_IP' => '8.8.8.8']);
+ipCheck('a server that already restored the visitor address keeps full trust', !$own->unlistedProxy && \Colorpack\Plugin\System\ColorpackShield\Net\TrustPolicy::decide($own, true) === \Colorpack\Plugin\System\ColorpackShield\Net\TrustPolicy::FULL);
+$img = ['name' => 'photo.JPG', 'type' => 'image/jpeg', 'tmp_name' => '', 'error' => 0, 'size' => 10];
+foreach (['.jpg,.png', 'jpg png', 'jpg; png', '*.jpg, *.png'] as $typed) {
+    ipCheck('upload allow-list as people type it: ' . $typed, (new \Colorpack\Plugin\System\ColorpackShield\Waf\UploadScanner(0, [strtolower($typed)]))->inspectFile($img) === null && (new \Colorpack\Plugin\System\ColorpackShield\Waf\UploadScanner(0, preg_split('/,/', $typed)))->inspectFile(['name' => 'a.pdf'] + $img) !== null);
+}
 $by = LogStats::dailyByType([$at(10, 'BLOCK', ['shield' => 'sqli']), $at(20, 'DETECT', ['shield' => 'sqli']), $at(30, 'BLOCK', ['kind' => 'gate']), $at(40, 'LOCK'), $at(50, 'ALERT'), $at(86400 * 30, 'BLOCK'), $at(-50, 'BLOCK')], $dyNow, 7);
 ipCheck('daily by type: seven days oldest first, BLOCK and DETECT counted once each, lock and alert lines and out-of-range lines not', count($by) === 7 && $by[6]['total'] === 3 && $by[6]['types']['sqli'] === 2 && $by[6]['types']['login'] === 1 && array_sum(array_column($by, 'total')) === 3 && array_keys($by[0]['types']) === LogStats::ATTACK_TYPES);
 $late = intdiv($dyNow, 86400) * 86400 - 3600; // 23:00 UTC yesterday is already today at UTC+7

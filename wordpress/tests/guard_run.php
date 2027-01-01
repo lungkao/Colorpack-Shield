@@ -33,6 +33,12 @@ if (!empty($in['pack_keys'])) {
     define('COLORPACK_SHIELD_WP_TEST_PACK_KEYS', $in['pack_keys']);
 }
 
+// A signed-in back-end user: 'admin' or 'editor'.
+if (!empty($in['signed_in'])) {
+    function wp_validate_auth_cookie(...$a): int { return 9; }
+    function user_can($user, string $cap): bool { global $in; return $cap === 'edit_others_posts' || $in['signed_in'] === 'admin'; }
+}
+
 if (!empty($in['user'])) {
     function wp_get_current_user(): object { return (object) ['ID' => 7]; }
     function user_can($user, string $cap): bool { return $cap === 'edit_others_posts'; }
