@@ -18,6 +18,7 @@
         <downloads>
             <downloadurl type="full" format="zip">https://github.com/lungkao/Colorpack-Shield/releases/download/v0.17.4/colorpack-shield-for-joomla-0.17.4.zip</downloadurl>
         </downloads>
+        <sha256>25eb439b31e2dbe0322643eb4314cddad98d2c7e5969e60a052b3f9ffa53d4ba</sha256>
         <tags>
             <tag>stable</tag>
         </tags>
